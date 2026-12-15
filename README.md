@@ -48,25 +48,4 @@
 
 ## 开发
 
-```bash
-npm run build            # 用 esbuild 重新打包 lib/client.js（React 由 DSH 模块表提供）
-npm run build:reference  # 按当前 OpenUI 版本重新生成 references/openui-lang.md
-npm run verify           # 回归检查：完整生成物同步、数据修复、几何、提示词、遥测与 Lang 解析
-```
-
-修改渲染器请编辑 `src/index.jsx`；修改组件库或提示词配置请编辑 `lib/openui-library.js`。改完必须重新 build 并 verify。
-
-### 升级 OpenUI 时
-
-通常执行以下命令：
-
-```bash
-npm install @openuidev/lang-core@latest @openuidev/react-lang@latest
-npm run build:reference && npm run build && npm run verify
-```
-
-`verify` 会逐字比较参考文档和客户端构建产物；忘记重新生成会失败。如果上游提示词结构变化导致生成适配失效，检查也会失败，此时需要修改适配代码，而不是假定升级永远无需改代码。
-
-### 关于遥测
-
-`@openuidev/lang-core` 的运行时遥测默认关闭，需要显式设置 `OPENUI_RUNTIME_TELEMETRY_ENABLED` 才会启用，浏览器环境下自动跳过。本插件不会开启该开关，`verify.mjs` 会检查自有源码和构建产物。OpenUI 包安装阶段具有独立遥测机制，可用其文档所述的 `OPENUI_TELEMETRY_DISABLED=1` 或 `DO_NOT_TRACK=1` 禁用；这不属于画布渲染时的网络行为。
+构建、验证、升级 OpenUI 与遥测说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。

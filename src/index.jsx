@@ -529,8 +529,8 @@ const plugin = {
         order: 5,
       }, OpenUIFenceLayer))
     }
-    registerFence('openui-lang', '@local/dsh-conversation-visually/fence')
-    registerFence('openui', '@local/dsh-conversation-visually/fence-short')
+    registerFence('openui-lang', 'dsh-conversation-visually/fence')
+    registerFence('openui', 'dsh-conversation-visually/fence-short')
   },
 }
 

@@ -1,7 +1,8 @@
 {
   "meta": {
     "title": "Conversation visualization",
-    "description": "Adds interactive diagrams, tables and key-point cards to explanatory answers. Ask a teaching or comparison question; the model decides when a canvas helps. Invalid programs retain a source-code fallback. Canvas rendering is local; your configured model service still generates the content."
+    "description": "Turns educational and explanatory answers into interactive canvases inside the conversation: layered architecture diagrams with switchable views and clickable nodes, comparison tables and key-point cards. Just ask a teaching, definition, principle or comparison question; the model decides when a canvas helps. Invalid programs fall back to readable source, and rendering stays local.",
+    "detail": "docs/DETAIL.md"
   },
   "messages": {
     "canvasTitle": "Conversation visualization",
