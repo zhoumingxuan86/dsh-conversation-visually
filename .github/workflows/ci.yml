@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the client bundle and syntax reference
+        run: npm run build && npm run build:reference
+
+      # lib/client.js and references/openui-lang.md are committed artifacts.
+      # Rebuilding them must reproduce the committed bytes exactly, so a source
+      # change that was never rebuilt fails here instead of shipping stale code.
+      - name: Fail if committed build output is stale
+        run: |
+          if ! git diff --exit-code -- lib/client.js references/openui-lang.md; then
+            echo "::error::Build output differs from the committed files. Run 'npm run build && npm run build:reference' locally and commit the result."
+            exit 1
+          fi
+
+      - run: npm run verify
+
+      - name: Check the manifest packages every runtime file
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const missing = ["lib/index.js", "lib/client.js", "references/openui-lang.md", "cordis.patch.yml"]
+              .filter((f) => !fs.existsSync(f));
+            if (missing.length) {
+              console.error("Missing runtime files:", missing.join(", "));
+              process.exit(1);
+            }
+            for (const required of ["lib/index.js", "lib/client.js"]) {
+              if (!pkg.files.includes(required)) {
+                console.error(`package.json files[] does not list ${required}`);
+                process.exit(1);
+              }
+            }
+            console.log("Manifest and runtime files look consistent.");
+          '
