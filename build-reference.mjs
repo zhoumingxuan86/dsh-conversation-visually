@@ -9,7 +9,7 @@
  */
 import { defineComponent, createLibrary, generateSystemPrompt } from '@openuidev/lang-core'
 import { writeFileSync, readFileSync } from 'node:fs'
-import { buildOpenUILibrary, buildPrompt } from './openui-library.js'
+import { buildOpenUILibrary, buildPrompt } from './lib/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 
 const library = buildOpenUILibrary({ defineComponent, createLibrary, canvasComponent: () => null })

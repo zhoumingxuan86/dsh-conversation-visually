@@ -49,12 +49,12 @@
 ## 开发
 
 ```bash
-npm run build            # 用 esbuild 重新打包 client.js（React 由 DSH 模块表提供）
+npm run build            # 用 esbuild 重新打包 lib/client.js（React 由 DSH 模块表提供）
 npm run build:reference  # 按当前 OpenUI 版本重新生成 references/openui-lang.md
 npm run verify           # 回归检查：完整生成物同步、数据修复、几何、提示词、遥测与 Lang 解析
 ```
 
-修改渲染器请编辑 `src-client/index.jsx`；修改组件库或提示词配置请编辑 `openui-library.js`。改完必须重新 build 并 verify。
+修改渲染器请编辑 `src/index.jsx`；修改组件库或提示词配置请编辑 `lib/openui-library.js`。改完必须重新 build 并 verify。
 
 ### 升级 OpenUI 时
 

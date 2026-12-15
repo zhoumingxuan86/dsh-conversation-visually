@@ -1,4 +1,4 @@
-import { promptOptions } from './openui-library.js'
+import { promptOptions } from './lib/openui-library.js'
 
 /** Build the canonical reference document used by both generation and verification. */
 export function createReferenceDocument({ generatedPrompt, langCoreVersion }) {

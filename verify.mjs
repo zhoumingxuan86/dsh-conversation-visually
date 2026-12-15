@@ -5,12 +5,12 @@
 import { defineComponent, createLibrary, generateSystemPrompt, createParser, evaluateRoot } from '@openuidev/lang-core'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { buildOpenUILibrary, buildPrompt } from './openui-library.js'
+import { buildOpenUILibrary, buildPrompt } from './lib/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 import { buildClientBundle } from './build-client.mjs'
-import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './canvas-data.js'
-import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './index.js'
-import { recordFenceErrors, resolveFenceError } from './src-client/fence-state.js'
+import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './lib/canvas-data.js'
+import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './lib/index.js'
+import { recordFenceErrors, resolveFenceError } from './src/fence-state.js'
 
 let failures = 0
 function check(name, condition, detail = '') {
@@ -43,7 +43,7 @@ try {
 check('unknown upstream prompt structure fails loudly', invalidMarkerRejected)
 
 // --- 2. Host skill resource contract ----------------------------------------
-const hostSource = readFileSync('index.js', 'utf8')
+const hostSource = readFileSync('lib/index.js', 'utf8')
 check('skill uses the canonical resource filename', SKILL_RESOURCE_PATH === 'openui-lang.md')
 check('skill resource base is a references directory', SKILL_RESOURCE_BASE.kind === 'directory' && SKILL_RESOURCE_BASE.path.endsWith('/references'))
 check('skill resource resolves to an existing file', existsSync(resolve(SKILL_RESOURCE_BASE.path, SKILL_RESOURCE_PATH)))
@@ -51,7 +51,7 @@ check('skill body does not repeat the references directory', !hostSource.include
 check('host keeps trigger and read-before-writing guidance', hostSource.includes('何时使用') && hostSource.includes('先读语法规范'))
 
 // --- 3. Client registration, locale and theme contracts ---------------------
-const clientSource = readFileSync('src-client/index.jsx', 'utf8')
+const clientSource = readFileSync('src/index.jsx', 'utf8')
 check('client registers both OpenUI fence names', clientSource.includes("registerFence('openui-lang'") && clientSource.includes("registerFence('openui'"))
 check('client renders with OpenUI Renderer', clientSource.includes('<Renderer'))
 check('client provides parser and renderer error fallbacks', clientSource.includes('<ErrorNotice') && clientSource.includes('RendererErrorBoundary'))
@@ -81,14 +81,14 @@ check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', '
 check('client preserves diagram readability with internal scrolling', clientSource.includes('minWidth: width') && clientSource.includes("overflowX: 'auto'"))
 
 // --- 4. Built artifact -------------------------------------------------------
-const built = readFileSync('client.js', 'utf8')
+const built = readFileSync('lib/client.js', 'utf8')
 const expectedClient = await buildClientBundle()
 check('built client exactly matches a fresh source build', built === expectedClient)
 check('built client is wrapped for the DSH module loader', built.includes('window.__ModuleLoader__.load'))
 check('built client leaves React to the module table', built.includes('require("react")'))
 
 // --- 5. Telemetry ------------------------------------------------------------
-const librarySource = readFileSync('openui-library.js', 'utf8')
+const librarySource = readFileSync('lib/openui-library.js', 'utf8')
 const ownSources = [hostSource, librarySource, clientSource].join('\n')
 check('own sources never enable OpenUI runtime telemetry', !/OPENUI_RUNTIME_TELEMETRY_ENABLED['"]?\s*[:=]\s*['"]?(?:1|true)/i.test(ownSources))
 check('bundled client carries no telemetry opt-in assignment', !/OPENUI_RUNTIME_TELEMETRY_ENABLED\s*\]?\s*=\s*['"]?(?:1|true)/i.test(built))
@@ -177,7 +177,7 @@ check('package README provides the detail-page fallback', existsSync('README.md'
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
 const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8'))
 check('manifest and lockfile versions match', manifest.version === lockfile.version && manifest.version === lockfile.packages[''].version)
-check('runtime data module is included in package files', manifest.files.includes('canvas-data.js'))
+check('runtime data module is included in package files', manifest.files.includes('lib/canvas-data.js'))
 
 console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`)
 process.exitCode = failures === 0 ? 0 : 1

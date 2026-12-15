@@ -11,17 +11,30 @@
     "@openuidev/react-lang": "^1.3.0",
     "zod": "^4.6.6"
   },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "openui",
+    "openui-lang",
+    "conversation-ui",
+    "markdown-renderer",
+    "data-visualization",
+    "react"
+  ],
+  "main": "lib/index.js",
   "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
-    "index.js",
-    "client.js",
-    "openui-library.js",
-    "canvas-data.js",
+    "lib/index.js",
+    "lib/client.js",
+    "lib/openui-library.js",
+    "lib/canvas-data.js",
     "cordis.patch.yml",
     "locale/*.json",
     "references",

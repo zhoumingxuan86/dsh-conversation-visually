@@ -7,8 +7,8 @@
  */
 import React, { createContext, useContext, useId, useRef, useState } from 'react'
 import { Renderer, defineComponent, createLibrary } from '@openuidev/react-lang'
-import { buildOpenUILibrary } from '../openui-library.js'
-import { calculateEdgeEndpoints, normalizeCanvasProps } from '../canvas-data.js'
+import { buildOpenUILibrary } from '../lib/openui-library.js'
+import { calculateEdgeEndpoints, normalizeCanvasProps } from '../lib/canvas-data.js'
 import { recordFenceErrors, resolveFenceError } from './fence-state.js'
 import englishMessages from '../locale/en.json'
 import chineseMessages from '../locale/zh.json'

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 /** Build and wrap the Client without writing, so verification can compare it. */
 export async function buildClientBundle() {
   const out = await build({
-    entryPoints: ['src-client/index.jsx'],
+    entryPoints: ['src/index.jsx'],
     bundle: true,
     write: false,
     format: 'cjs',
@@ -40,6 +40,6 @@ ${body}
 const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])
 if (isMainModule) {
   const wrapped = await buildClientBundle()
-  writeFileSync('client.js', wrapped)
+  writeFileSync('lib/client.js', wrapped)
   console.log('client.js bytes:', wrapped.length)
 }
