@@ -1,0 +1,50 @@
+{
+  "name": "@local/dsh-conversation-visually",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": ">=0.3.0-rc.2"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "^1.3.0",
+    "@openuidev/react-lang": "^1.3.0",
+    "zod": "^4.6.6"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "openui-library.js",
+    "canvas-data.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "references",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  },
+  "scripts": {
+    "build": "node build-client.mjs",
+    "build:reference": "node build-reference.mjs",
+    "verify": "node verify.mjs"
+  }
+}

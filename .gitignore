@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# macOS
+.DS_Store
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+.web-review-*/
+.web-fix-review-*/
+
+# Local build scratch
+*.tgz

@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "title": "Conversation visualization",
+    "description": "Adds interactive diagrams, tables and key-point cards to explanatory answers. Ask a teaching or comparison question; the model decides when a canvas helps. Invalid programs retain a source-code fallback. Canvas rendering is local; your configured model service still generates the content."
+  },
+  "messages": {
+    "canvasTitle": "Conversation visualization",
+    "untitledDiagram": "Untitled diagram",
+    "figureLabel": "Figure",
+    "noDetails": "No additional details",
+    "comparisonTable": "Comparison table",
+    "emptyCanvas": "There is no canvas content to display.",
+    "diagramScrollRegion": "Scrollable diagram",
+    "partialWarningTitle": "Some content could not be rendered",
+    "partialWarningBody": "Invalid items were skipped or inconsistent table rows were adjusted. Review the source if anything is missing.",
+    "renderErrorTitle": "The visualization could not be rendered",
+    "renderErrorBody": "The explanation text remains available above. You can inspect the original OpenUI Lang program below.",
+    "emptyFenceTitle": "This visualization has no program",
+    "emptyFenceBody": "The openui-lang block is empty. The explanation text above remains available.",
+    "viewSource": "View original code",
+    "emptySource": "No source code was provided."
+  }
+}

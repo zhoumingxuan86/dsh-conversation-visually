@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "title": "对话可视化",
+    "description": "在讲解、对比等回答中加入可交互图、表格和要点卡片。提出知识类问题后，由模型判断是否需要画布；无效程序会保留源码回退。画布在本地渲染，内容仍由你配置的模型服务生成。"
+  },
+  "messages": {
+    "canvasTitle": "对话可视化",
+    "untitledDiagram": "示意图",
+    "figureLabel": "图",
+    "noDetails": "（无更多细节）",
+    "comparisonTable": "对比表格",
+    "emptyCanvas": "没有可显示的画布内容。",
+    "diagramScrollRegion": "可横向滚动的示意图",
+    "partialWarningTitle": "部分内容无法渲染",
+    "partialWarningBody": "无效条目已跳过，列数不一致的表格行已调整。如内容有缺失，请查看原始代码。",
+    "renderErrorTitle": "无法渲染可视化内容",
+    "renderErrorBody": "上方的讲解文字仍然可用，你也可以在下方检查原始 OpenUI Lang 程序。",
+    "emptyFenceTitle": "这段可视化没有程序内容",
+    "emptyFenceBody": "openui-lang 代码块为空，上方的讲解文字仍然可用。",
+    "viewSource": "查看原始代码",
+    "emptySource": "（无原始代码）"
+  }
+}
