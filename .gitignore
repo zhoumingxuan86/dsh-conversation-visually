@@ -15,3 +15,8 @@ npm-debug.log*
 
 # Submission materials (not part of the plugin)
 .submission/
+
+# Local test harness (never commit: contains credentials and caches)
+.test-home/
+.npm-cache-tmp/
+.pnpm-store/

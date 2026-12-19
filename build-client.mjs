@@ -23,7 +23,7 @@ export async function buildClientBundle() {
   })
 
   const body = out.outputFiles[0].text
-  return `/* Client half of the conversation-visually bundle. Built by build-client.mjs — do not edit by hand. */
+  return `/* Client half of the dsh-conversation-visually bundle. Built by build-client.mjs — do not edit by hand. */
 window.__ModuleLoader__.load({
   id: 'dsh-conversation-visually',
   factory(require) {
