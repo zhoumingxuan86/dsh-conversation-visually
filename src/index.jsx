@@ -1,5 +1,5 @@
 /**
- * Client half of the conversation-visually bundle.
+ * Client half of the dsh-conversation-visually bundle.
  *
  * Intercepts ```openui-lang fences in the chat Markdown flow and renders them
  * with the OpenUI React renderer against our fixed `Canvas` component library.
@@ -14,17 +14,21 @@ import englishMessages from '../locale/en.json'
 import chineseMessages from '../locale/zh.json'
 
 const DIAGRAM_WIDTH = 760
-const TONE_ACCENTS = Object.freeze({
+// A null-prototype object, not a frozen literal: `tone` comes from model output,
+// and a plain object would answer for inherited keys like `constructor` or
+// `__proto__`, letting a non-colour value reach the CSS below.
+const TONE_ACCENTS = Object.assign(Object.create(null), {
   blue: '#2563eb',
   green: '#059669',
   amber: '#d97706',
   violet: '#7c3aed',
   slate: '#475569',
 })
+const DEFAULT_TONE = 'blue'
 const FenceContext = createContext({ t: key => key, code: '' })
 
 function toneAccent(name) {
-  return TONE_ACCENTS[name] ?? TONE_ACCENTS.blue
+  return typeof name === 'string' && name in TONE_ACCENTS ? TONE_ACCENTS[name] : TONE_ACCENTS[DEFAULT_TONE]
 }
 
 function toneSurface(name) {
@@ -68,9 +72,41 @@ function SourceDetails({ code }) {
   )
 }
 
+/**
+ * Which locale keys describe each repair, so the warning names what actually
+ * happened instead of reciting every repair the normalizer can perform.
+ *
+ * The list is grouped by the thing that was wrong, not by issue id: one group
+ * can cover several ids (`invalid-node` and `duplicate-node-id` are both "some
+ * nodes were dropped"). Ordering here is the order the reader sees, and the
+ * first group whose issue appears decides nothing — every matching group is
+ * listed, because a program can fail in more than one way at once.
+ */
+const ISSUE_GROUPS = Object.freeze([
+  { issues: ['dangling-edge'], key: 'issueDanglingEdge' },
+  { issues: ['invalid-edge', 'invalid-edges'], key: 'issueInvalidEdge' },
+  { issues: ['duplicate-node-id'], key: 'issueDuplicateNode' },
+  { issues: ['invalid-node', 'invalid-nodes'], key: 'issueInvalidNode' },
+  { issues: ['invalid-layer', 'invalid-layers'], key: 'issueInvalidLayer' },
+  { issues: ['invalid-diagram', 'invalid-diagrams'], key: 'issueInvalidDiagram' },
+  { issues: ['table-column-mismatch', 'invalid-table-row', 'invalid-table'], key: 'issueTableRow' },
+  { issues: ['invalid-card', 'invalid-cards'], key: 'issueInvalidCard' },
+])
+
+/** Describe the observed repairs, or fall back to a generic line. */
+function describeIssues(issues, t) {
+  const seen = new Set(issues)
+  const lines = []
+  for (const group of ISSUE_GROUPS) {
+    if (group.issues.some(issue => seen.has(issue))) lines.push(t(group.key))
+  }
+  return lines.length > 0 ? lines : [t('partialWarningBody')]
+}
+
 function ContentWarning({ issues, code }) {
   const { t } = useContext(FenceContext)
   if (!issues.length) return null
+  const lines = describeIssues(issues, t)
   return (
     <div
       role="note"
@@ -84,7 +120,9 @@ function ContentWarning({ issues, code }) {
       }}
     >
       <strong>{t('partialWarningTitle')}</strong>
-      <div>{t('partialWarningBody')}</div>
+      <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+        {lines.map(line => <li key={line}>{line}</li>)}
+      </ul>
       <SourceDetails code={code} />
     </div>
   )
@@ -513,13 +551,13 @@ const plugin = {
   inject: ['slots', 'locale'],
   apply(ctx) {
     ctx.effect(
-      () => ctx.locale.register('conversation-visually', {
+      () => ctx.locale.register('dsh-conversation-visually', {
         en: englishMessages.messages,
         zh: chineseMessages.messages,
       }),
-      'conversation-visually: locale dictionaries',
+      'dsh-conversation-visually: locale dictionaries',
     )
-    const translate = ctx.locale.bind('conversation-visually')
+    const translate = ctx.locale.bind('dsh-conversation-visually')
     const OpenUIFenceLayer = createOpenUIFenceLayer(translate)
     const registerFence = (key, id) => {
       ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({

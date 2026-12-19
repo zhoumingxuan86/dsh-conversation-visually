@@ -1,5 +1,5 @@
 /**
- * Regression checks for the conversation-visually bundle.
+ * Regression checks for the dsh-conversation-visually bundle.
  * Run with `node verify.mjs` after `npm run build:reference && npm run build`.
  */
 import { defineComponent, createLibrary, generateSystemPrompt, createParser, evaluateRoot } from '@openuidev/lang-core'
@@ -29,7 +29,12 @@ const expectedReference = createReferenceDocument({ generatedPrompt, langCoreVer
 check('reference exactly matches the complete generated document', reference === expectedReference, `@openuidev/lang-core ${langCoreVersion}`)
 check('reference documents Canvas signature', reference.includes('Canvas(title: string'))
 check('reference carries syntax rules and an example', reference.includes('## Syntax Rules') && reference.includes('root = Canvas('))
-check('reference places additional rules under their heading', /## 本插件的额外要求\n\n- Canvas 用于/.test(reference))
+// Assert the section exists and carries at least one rule, not a specific
+// sentence: the rule text is edited far more often than the section contract.
+check(
+  'reference places additional rules under their heading',
+  /## Canvas 使用要求\n\n(?:- [^\n]+\n?)+$/.test(reference),
+)
 check('reference records the generator version', reference.includes(`@openuidev/lang-core@${langCoreVersion}`))
 check('reference is lean (< 5KB)', reference.length < 5000, `${reference.length} chars`)
 check('no plain-text or whole-response prompt traps', !reference.includes('respond with plain text') && !reference.includes('ENTIRE response must be valid openui-lang'))
@@ -57,7 +62,7 @@ check('client renders with OpenUI Renderer', clientSource.includes('<Renderer'))
 check('client provides parser and renderer error fallbacks', clientSource.includes('<ErrorNotice') && clientSource.includes('RendererErrorBoundary'))
 check('client does not swallow OpenUI errors', !clientSource.includes('onError={() => {}}'))
 check('client has no parent effect that clears fresh parser reports', !/useEffect\(\(\) => \{\s*setErrors\(\[\]\)/.test(clientSource))
-check('client injects and registers locale dictionaries', clientSource.includes("inject: ['slots', 'locale']") && clientSource.includes("ctx.locale.register('conversation-visually'"))
+check('client injects and registers locale dictionaries', clientSource.includes("inject: ['slots', 'locale']") && clientSource.includes("ctx.locale.register('dsh-conversation-visually'"))
 const english = JSON.parse(readFileSync('locale/en.json', 'utf8'))
 const chinese = JSON.parse(readFileSync('locale/zh.json', 'utf8'))
 const englishKeys = Object.keys(english.messages).sort()
@@ -110,7 +115,7 @@ const root = parsed.root === null ? null : evaluateRoot(parsed, { library: libra
 const props = root?.props ?? {}
 check('evaluated props preserve title and multiple diagrams', props.title === '什么是数据中台' && props.diagrams?.length === 2)
 check('evaluated props preserve layers, table and cards', props.diagrams?.[0]?.layers?.length === 1 && props.table?.rows?.length === 1 && props.cards?.length === 1)
-check('prompt allows independent multiple fences', !/回答末尾附\*\*一个\*\*|at most one ```openui-lang/.test(reference) && reference.includes('每个代码块独立渲染'))
+check('prompt allows independent multiple fences', !/回答末尾附\*\*一个\*\*|at most one ```openui-lang/.test(reference) && hostSource.includes('每个独立渲染'))
 
 // --- 7. Render-safe data normalization --------------------------------------
 const optionalNulls = normalizeCanvasProps({ title: '可选项', diagrams: [], subtitle: null, table: null, cards: null })
