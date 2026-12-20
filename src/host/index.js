@@ -6,10 +6,9 @@
  * ```openui-lang fenced program; the Client renders that fence with the OpenUI
  * React renderer. Runs entirely locally, with no network access.
  *
- * The syntax reference is NOT embedded in the skill body: it lives in
- * `references/openui-lang.md` and is regenerated from the installed OpenUI
- * version by `npm run build:reference`. The skill body only says when to use
- * the canvas and which resource to read.
+ * The syntax reference lives in `references/openui-lang.md` beside this module,
+ * regenerated from the installed OpenUI version by `npm run build`. The skill
+ * body states when to use the canvas and which resource to read.
  */
 
 import { readFileSync } from 'node:fs'
@@ -20,11 +19,16 @@ export const name = 'dsh-conversation-visually'
 
 export const inject = ['skills']
 
-const PLUGIN_DIRECTORY = dirname(dirname(fileURLToPath(import.meta.url)))
+/**
+ * The reference sits beside this module, so no package-root search is needed:
+ * `build.mjs` copies this file to `lib/index.js` and writes the reference to
+ * `lib/references/`, which keeps the two together in both the checkout and the
+ * published package.
+ */
 export const SKILL_RESOURCE_PATH = 'openui-lang.md'
 export const SKILL_RESOURCE_BASE = Object.freeze({
   kind: 'directory',
-  path: join(PLUGIN_DIRECTORY, 'references'),
+  path: join(dirname(fileURLToPath(import.meta.url)), 'references'),
 })
 
 /** Skill body: trigger conditions plus the pointer to the syntax reference. */
@@ -85,6 +89,6 @@ export function apply(ctx) {
   })
 
   if (!status.ok) {
-    ctx.logger?.warn?.(`dsh-conversation-visually: references/openui-lang.md is missing (${status.reason}); run "npm run build:reference"`)
+    ctx.logger?.warn?.(`dsh-conversation-visually: lib/references/openui-lang.md is missing (${status.reason}); run "npm run build"`)
   }
 }

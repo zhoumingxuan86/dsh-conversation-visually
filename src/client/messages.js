@@ -7,7 +7,7 @@
  * definition for every key in both dictionaries.
  */
 
-import { CANVAS_ISSUES } from '../lib/canvas-data.js'
+import { CANVAS_ISSUES } from '../host/canvas-data.js'
 
 const MESSAGE_KEYS = {
   [CANVAS_ISSUES.INVALID_DIAGRAMS]: 'issueInvalidDiagram',

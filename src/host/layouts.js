@@ -19,7 +19,9 @@ const box = (node, x, y, width, height) => ({ node, x, y, width, height })
  * layout:
  * - `edges` — draw arrows between nodes; shapes whose arrangement already
  *   conveys order leave them off.
- * - `badge` — number the nodes (`corner`) or mark them on the spine (`spine`).
+ * - `badge` — where to number each node: `corner` above its box, `spine` on the
+ *   rail, or omitted for no numbering.
+ * - `rail` — draw a vertical rule through the nodes, one dot per node.
  * - `ring` — draw a faint circle behind the nodes to show the loop.
  * - `labelAlign` / `cornerRadius` — text placement and box shape.
  */
@@ -128,6 +130,7 @@ export const LAYOUTS = Object.freeze([
     hint: '时间或阶段推进',
     edges: false,
     badge: 'spine',
+    rail: true,
     cornerRadius: 10,
     geometry(nodes) {
       const count = Math.max(1, nodes.length)
@@ -155,7 +158,7 @@ const BY_NAME = new Map(LAYOUTS.map(layout => [layout.name, layout]))
 export const LAYOUT_NAMES = Object.freeze([...BY_NAME.keys()])
 
 /**
- * Accept a declared layout name, falling back to the default.
+ * Accept a declared layout name.
  *
  * Case and surrounding space are forgiven because the model writes these by
  * hand. `BY_NAME` is a Map, so names inherited from `Object.prototype`
@@ -166,12 +169,12 @@ export function normalizeLayout(value) {
   return BY_NAME.has(name) ? name : DEFAULT_LAYOUT
 }
 
-/** The definition for a declared name; unknown names resolve to the default. */
+/** The definition for a declared name. */
 export function layoutDefinition(name) {
   return BY_NAME.get(normalizeLayout(name))
 }
 
-/** Lay out one layer. An unknown name degrades to the default instead of throwing. */
+/** Lay out one layer. */
 export function computeLayout(name, nodes) {
   return layoutDefinition(name).geometry(nodes)
 }

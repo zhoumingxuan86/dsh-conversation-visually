@@ -2,7 +2,7 @@
  * Pure data normalization and geometry for the conversation visualization canvas.
  *
  * OpenUI Lang preserves null array elements without reporting parser errors, so
- * the renderer validates its own input rather than trusting the component schema.
+ * this module validates the props it receives and reports each repair it makes.
  */
 
 import { normalizeLayout } from './layouts.js'
@@ -195,8 +195,8 @@ function rectangleBoundary(center, directionX, directionY, width, height) {
 }
 
 /**
- * Connect rectangle boundaries rather than node centres. The target stops eight
- * units before its border so the arrow head remains visible after nodes paint.
+ * Connect rectangle boundaries. The target stops eight units before its border
+ * so the arrow head remains visible after nodes paint.
  * Returns null for coincident or unusable points, so the caller can skip the edge.
  */
 export function calculateEdgeEndpoints(source, target, nodeWidth, nodeHeight) {

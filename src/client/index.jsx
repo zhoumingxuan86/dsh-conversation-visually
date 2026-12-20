@@ -10,14 +10,14 @@
  */
 import { Component, useState } from 'react'
 import { Renderer, defineComponent, createLibrary } from '@openuidev/react-lang'
-import { buildOpenUILibrary } from '../lib/openui-library.js'
+import { buildOpenUILibrary } from '../host/openui-library.js'
 import { Canvas } from './canvas.jsx'
 import { ErrorNotice } from './error-notice.jsx'
 import { FenceContext, useFence } from './fence-context.js'
 import { recordFenceErrors, resolveFenceError } from './fence-state.js'
 import { styles } from './styles.js'
-import englishMessages from '../locale/en.json'
-import chineseMessages from '../locale/zh.json'
+import englishMessages from '../../locale/en.json'
+import chineseMessages from '../../locale/zh.json'
 
 const library = buildOpenUILibrary({ defineComponent, createLibrary, canvasComponent: Canvas })
 

@@ -41,14 +41,9 @@
     "./icon": "./icon.svg"
   },
   "files": [
-    "lib/index.js",
-    "lib/client.js",
-    "lib/openui-library.js",
-    "lib/canvas-data.js",
-    "lib/layouts.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
-    "references",
     "docs",
     "icon.svg",
     "LICENSE"
@@ -69,8 +64,8 @@
     "esbuild": "^0.25.12"
   },
   "scripts": {
-    "build": "node build-client.mjs",
-    "build:reference": "node build-reference.mjs",
-    "verify": "node verify.mjs"
+    "build": "node build.mjs",
+    "verify": "node verify.mjs",
+    "prepack": "npm run build"
   }
 }

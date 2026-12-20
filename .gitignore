@@ -10,6 +10,11 @@ npm-debug.log*
 .web-review-*/
 .web-fix-review-*/
 
+# Build output: produced by `npm run build` and never committed.
+# lib/ is entirely generated from src/, including the syntax reference the
+# skill reads at lib/references/openui-lang.md.
+lib/
+
 # Local build scratch
 *.tgz
 
@@ -19,4 +24,5 @@ npm-debug.log*
 # Local test harness (never commit: contains credentials and caches)
 .test-home/
 .npm-cache-tmp/
+.npm-check
 .pnpm-store/

@@ -22,16 +22,25 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the client bundle and syntax reference
-        run: npm run build && npm run build:reference
+      - name: Build the Host, Client bundle and syntax reference
+        run: npm run build
 
-      # lib/client.js and references/openui-lang.md are committed artifacts.
-      # Rebuilding them must reproduce the committed bytes exactly, so a source
-      # change that was never rebuilt fails here instead of shipping stale code.
-      - name: Fail if committed build output is stale
+      # Everything under lib/ is generated, not committed: `npm run build`
+      # produces it, `prepack` rebuilds it for every publish, and this job
+      # proves the build works from a clean checkout.
+      - name: Fail if a build artifact is missing
         run: |
-          if ! git diff --exit-code -- lib/client.js references/openui-lang.md; then
-            echo "::error::Build output differs from the committed files. Run 'npm run build && npm run build:reference' locally and commit the result."
+          for artifact in lib/index.js lib/client.js lib/references/openui-lang.md; do
+            if [ ! -s "$artifact" ]; then
+              echo "::error::$artifact was not produced by the build."
+              exit 1
+            fi
+          done
+
+      - name: Fail if a build artifact is tracked
+        run: |
+          if git ls-files --error-unmatch lib >/dev/null 2>&1; then
+            echo "::error::Build output must stay untracked; remove it from git and rely on the build."
             exit 1
           fi
 
@@ -42,17 +51,15 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const missing = ["lib/index.js", "lib/client.js", "references/openui-lang.md", "cordis.patch.yml"]
+            const missing = ["lib/index.js", "lib/openui-library.js", "lib/canvas-data.js", "lib/layouts.js", "lib/client.js", "lib/references/openui-lang.md", "cordis.patch.yml"]
               .filter((f) => !fs.existsSync(f));
             if (missing.length) {
               console.error("Missing runtime files:", missing.join(", "));
               process.exit(1);
             }
-            for (const required of ["lib/index.js", "lib/client.js"]) {
-              if (!pkg.files.includes(required)) {
-                console.error(`package.json files[] does not list ${required}`);
-                process.exit(1);
-              }
+            if (!pkg.files.includes("lib")) {
+              console.error("package.json files[] does not list lib");
+              process.exit(1);
             }
             console.log("Manifest and runtime files look consistent.");
           '

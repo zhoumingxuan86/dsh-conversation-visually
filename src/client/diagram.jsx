@@ -2,12 +2,12 @@
  * The vector diagram for one layer: decorations, edges, nodes and the detail
  * panel for the selected node.
  *
- * Layout geometry and decoration flags come from `lib/layouts.js`; this module
+ * Layout geometry and decoration flags come from `src/host/layouts.js`; this module
  * draws a box at a position and applies the decorations the layout asks for.
  */
 import { useState } from 'react'
-import { calculateEdgeEndpoints } from '../lib/canvas-data.js'
-import { computeLayout, layoutDefinition, MAX_LAYOUT_HEIGHT } from '../lib/layouts.js'
+import { calculateEdgeEndpoints } from '../host/canvas-data.js'
+import { computeLayout, layoutDefinition, MAX_LAYOUT_HEIGHT } from '../host/layouts.js'
 import { useFence } from './fence-context.js'
 import { styles, toneAccent, toneSurface } from './styles.js'
 
@@ -19,7 +19,7 @@ function Decorations({ layout, geometry }) {
       {layout.ring && boxes.length > 1 ? (
         <circle cx={width / 2} cy={height / 2} r={radius} style={styles.svgRing} />
       ) : null}
-      {layout.badge === 'spine' ? (
+      {layout.rail ? (
         <line x1={spineX} y1={16} x2={spineX} y2={height - 16} style={styles.svgSpine} />
       ) : null}
     </>

@@ -1,8 +1,8 @@
 /**
  * Regression checks for the dsh-conversation-visually bundle.
- * Run with `node verify.mjs` after `npm run build:reference && npm run build`.
+ * Run with `node verify.mjs` after `npm run build`.
  *
- * The Client source is now several modules, so the checks that inspect source
+ * The Client source spans several modules, so the checks that inspect source
  * text read the concatenation of all of them: a check about behaviour should not
  * fail merely because a component moved to another file.
  */
@@ -12,14 +12,14 @@ import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRequire } from 'node:module'
-import { buildOpenUILibrary, buildPrompt } from './lib/openui-library.js'
+import { buildOpenUILibrary, buildPrompt } from './src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
-import { buildClientBundle } from './build-client.mjs'
-import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './lib/canvas-data.js'
-import { LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, computeLayout, describeLayouts } from './lib/layouts.js'
-import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './lib/index.js'
-import { recordFenceErrors, resolveFenceError } from './src/fence-state.js'
-import { ISSUE_MESSAGE_KEYS } from './src/messages.js'
+import { buildClientBundle } from './build.mjs'
+import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './src/host/canvas-data.js'
+import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, computeLayout, describeLayouts } from './src/host/layouts.js'
+import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './src/host/index.js'
+import { recordFenceErrors, resolveFenceError } from './src/client/fence-state.js'
+import { ISSUE_MESSAGE_KEYS } from './src/client/messages.js'
 
 let failures = 0
 let currentGroup = ''
@@ -38,12 +38,12 @@ const read = path => readFileSync(path, 'utf8')
 const readJson = path => JSON.parse(read(path))
 
 /** All Client modules, in a stable order, as one searchable string. */
-const CLIENT_SOURCES = readdirSync('src').filter(file => /\.jsx?$/.test(file)).sort()
-const clientSource = CLIENT_SOURCES.map(file => read(`src/${file}`)).join('\n')
+const CLIENT_SOURCES = readdirSync('src/client').filter(file => /\.jsx?$/.test(file)).sort()
+const clientSource = CLIENT_SOURCES.map(file => read(`src/client/${file}`)).join('\n')
 
 // --- 1. Canonical generated reference ---------------------------------------
 group('1. Syntax reference')
-const referencePath = 'references/openui-lang.md'
+const referencePath = 'lib/references/openui-lang.md'
 check('syntax reference exists', existsSync(referencePath))
 const reference = existsSync(referencePath) ? read(referencePath) : ''
 const library = buildOpenUILibrary({ defineComponent, createLibrary, canvasComponent: () => null })
@@ -73,11 +73,16 @@ check('unknown upstream prompt structure fails loudly', invalidMarkerRejected)
 
 // --- 2. Host skill resource contract ----------------------------------------
 group('2. Host skill')
-const hostSource = read('lib/index.js')
+const hostSource = read('src/host/index.js')
 check('skill uses the canonical resource filename', SKILL_RESOURCE_PATH === 'openui-lang.md')
 check('skill resource base is a references directory', SKILL_RESOURCE_BASE.kind === 'directory' && SKILL_RESOURCE_BASE.path.endsWith('/references'))
-check('skill resource resolves to an existing file', existsSync(resolve(SKILL_RESOURCE_BASE.path, SKILL_RESOURCE_PATH)))
-check('skill body does not repeat the references directory', !hostSource.includes('读取 `references/openui-lang.md`'))
+// The source module lives in src/host/ but its published copy lives in lib/, so
+// the resource path only resolves once the build has placed the reference
+// beside it. Checking the built path is what proves the published plugin works.
+check('the built Host resolves its reference', existsSync(resolve('lib', 'references', SKILL_RESOURCE_PATH)))
+// The skill body names the file relative to the resource base, so it must not
+// repeat the directory the base already points at.
+check('skill body names the reference relative to its base', !hostSource.includes('读取 `references/'))
 check('host keeps trigger and read-before-writing guidance', hostSource.includes('何时使用') && hostSource.includes('先读语法规范'))
 
 // --- 3. Client registration, locale and theme contracts ---------------------
@@ -111,7 +116,7 @@ const allowedThemeTokens = new Set([
 const usedThemeTokens = [...new Set(clientSource.match(/--dsw-alias-[a-z0-9-]+/g) ?? [])]
 check('client uses only known DSH theme tokens', usedThemeTokens.every(token => allowedThemeTokens.has(token)), usedThemeTokens.join(', '))
 // A theme token belongs to the style module; a palette change is one file.
-const tokenOwners = CLIENT_SOURCES.filter(file => /--dsw-alias-/.test(read(`src/${file}`)))
+const tokenOwners = CLIENT_SOURCES.filter(file => /--dsw-alias-/.test(read(`src/client/${file}`)))
 check('theme tokens are named only in the style module', JSON.stringify(tokenOwners) === JSON.stringify(['styles.js']), tokenOwners.join(', '))
 check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', 'Home', 'End'].every(key => clientSource.includes(`key === '${key}'`)))
 check('client preserves diagram readability with internal scrolling', clientSource.includes('minWidth: width') && clientSource.includes("overflowX: 'auto'"))
@@ -128,7 +133,7 @@ check('built client leaves React to the module table', built.includes('require("
 
 // --- 6. Telemetry ------------------------------------------------------------
 group('6. Telemetry')
-const librarySource = read('lib/openui-library.js')
+const librarySource = read('src/host/openui-library.js')
 const ownSources = [hostSource, librarySource, clientSource].join('\n')
 check('own sources never enable OpenUI runtime telemetry', !/OPENUI_RUNTIME_TELEMETRY_ENABLED['"]?\s*[:=]\s*['"]?(?:1|true)/i.test(ownSources))
 check('bundled client carries no telemetry opt-in assignment', !/OPENUI_RUNTIME_TELEMETRY_ENABLED\s*\]?\s*=\s*['"]?(?:1|true)/i.test(built))
@@ -269,6 +274,13 @@ check(
   LAYOUT_NAMES.join(', '),
 )
 check('layout names reach the generated prompt', LAYOUT_NAMES.every(name => describeLayouts().join('').includes(name)))
+// A `spine` badge is drawn on the rail, so a layout that asks for one must also
+// ask for the rail; otherwise the number would float with nothing to sit on.
+check(
+  'a spine badge always comes with a rail',
+  LAYOUTS.every(layout => layout.badge !== 'spine' || layout.rail === true),
+  LAYOUTS.filter(layout => layout.badge === 'spine').map(layout => layout.name).join(', ') || 'none',
+)
 check(
   'the tallest layout fits the drawing area without scaling',
   LAYOUT_NAMES.every(name => computeLayout(name, Array.from({ length: 8 }, (_, index) => ({
@@ -387,29 +399,47 @@ group('13. Package')
 const manifest = readJson('package.json')
 const lockfile = readJson('package-lock.json')
 check('manifest and lockfile versions match', manifest.version === lockfile.version && manifest.version === lockfile.packages[''].version)
-// Every runtime module the Host or Client imports must ship, or the published
+// Every module the Host imports must reach the build output, or the published
 // plugin breaks on a file that exists only in the repository.
-const shippedRuntimeModules = manifest.files.filter(file => file.startsWith('lib/'))
 const importedRuntimeModules = [...new Set([
-  ...['lib/index.js', 'lib/openui-library.js', 'lib/canvas-data.js'].map(read).join('\n').matchAll(/from '\.\/([a-z-]+\.js)'/g),
+  ...['src/host/index.js', 'src/host/openui-library.js', 'src/host/canvas-data.js'].map(read).join('\n').matchAll(/from '\.\/([a-z-]+\.js)'/g),
 ].map(match => `lib/${match[1]}`))]
 check(
   'every runtime module the Host imports is published',
-  importedRuntimeModules.every(module => shippedRuntimeModules.includes(module)),
+  manifest.files.includes('lib') && importedRuntimeModules.every(module => existsSync(module)),
   importedRuntimeModules.join(', '),
 )
 check(
-  'the package ships every runtime module in lib',
-  readdirSync('lib').filter(file => file.endsWith('.js')).every(file => shippedRuntimeModules.includes(`lib/${file}`)),
-  readdirSync('lib').filter(file => file.endsWith('.js')).filter(file => !shippedRuntimeModules.includes(`lib/${file}`)).join(', ') || 'all listed',
+  'the build produces every runtime module the package publishes',
+  ['index.js', 'openui-library.js', 'canvas-data.js', 'layouts.js', 'client.js'].every(file => existsSync(`lib/${file}`)),
+  readdirSync('lib').join(', '),
 )
+// Build artifacts are generated, never committed: `npm run build` produces
+// them and `prepack` rebuilds them for every publish.
+check('the client entry resolves to an existing file', existsSync(manifest.exports['./client']), manifest.exports['./client'])
+check('the package ships the client bundle', manifest.files.includes('lib') && existsSync('lib/client.js'))
+check('prepack rebuilds the artifacts before publishing', /build/.test(manifest.scripts?.prepack ?? ''))
+check('the generated artifacts are untracked', (() => {
+  const ignored = read('.gitignore').split('\n').map(line => line.trim())
+  return ignored.includes('lib/')
+})())
+check('handwritten runtime sources live in lib', ['index.js', 'openui-library.js', 'canvas-data.js', 'layouts.js'].every(file => existsSync(`lib/${file}`)))
 check('package README provides the detail-page fallback', existsSync('README.md') && read('README.md').includes('解析或渲染失败时'))
 check(
   'development docs list only files that exist',
   [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)]
     .map(match => match[1])
-    .every(file => existsSync(`src/${file}`) || existsSync(`lib/${file}`)),
+    .every(file => ['src/client', 'src/host', 'lib'].some(dir => existsSync(`${dir}/${file}`))),
   [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)].map(match => match[1]).join(', '),
+)
+
+// Messages and comments name the command a reader should run, so a renamed
+// script must not survive anywhere in the sources.
+const NAMED_COMMANDS = [...`${hostSource}\n${clientSource}\n${librarySource}`.matchAll(/npm run ([a-z:]+)/g)].map(match => match[1])
+check(
+  'every npm script the sources name exists',
+  NAMED_COMMANDS.every(name => Object.hasOwn(manifest.scripts ?? {}, name)),
+  NAMED_COMMANDS.filter(name => !Object.hasOwn(manifest.scripts ?? {}, name)).join(', ') || NAMED_COMMANDS.join(', '),
 )
 
 console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`)
