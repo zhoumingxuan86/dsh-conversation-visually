@@ -6,26 +6,25 @@
  * text read the concatenation of all of them: a check about behaviour should not
  * fail merely because a component moved to another file.
  */
-import { defineComponent, createLibrary, generateSystemPrompt, createParser, evaluateRoot } from '@openuidev/lang-core'
+import { defineComponent, createLibrary, createParser, evaluateRoot } from '@openuidev/lang-core'
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRequire } from 'node:module'
-import { buildOpenUILibrary, buildPrompt } from './src/host/openui-library.js'
+import { buildOpenUILibrary } from './src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
-import { buildClientBundle } from './build.mjs'
+import { buildClientBundle, buildReferenceDocument } from './build.mjs'
 import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './src/host/canvas-data.js'
-import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, computeLayout, describeLayouts } from './src/host/layouts.js'
+import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, MAX_NODES_PER_LAYER, computeLayout, describeLayouts } from './src/host/layouts.js'
 import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './src/host/index.js'
 import { recordFenceErrors, resolveFenceError } from './src/client/fence-state.js'
 import { ISSUE_MESSAGE_KEYS } from './src/client/messages.js'
+import { toneAccent } from './src/client/styles.js'
 
 let failures = 0
-let currentGroup = ''
 
 function group(title) {
-  currentGroup = title
   console.log(`\n${title}`)
 }
 
@@ -47,9 +46,7 @@ const referencePath = 'lib/references/openui-lang.md'
 check('syntax reference exists', existsSync(referencePath))
 const reference = existsSync(referencePath) ? read(referencePath) : ''
 const library = buildOpenUILibrary({ defineComponent, createLibrary, canvasComponent: () => null })
-const generatedPrompt = buildPrompt({ generateSystemPrompt, library })
-const langCoreVersion = readJson('node_modules/@openuidev/lang-core/package.json').version
-const expectedReference = createReferenceDocument({ generatedPrompt, langCoreVersion })
+const { document: expectedReference, langCoreVersion } = buildReferenceDocument()
 check('reference exactly matches the complete generated document', reference === expectedReference, `@openuidev/lang-core ${langCoreVersion}`)
 check('reference documents Canvas signature', reference.includes('Canvas(title: string'))
 check('reference carries syntax rules and an example', reference.includes('## Syntax Rules') && reference.includes('root = Canvas('))
@@ -122,6 +119,7 @@ check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', '
 check('client preserves diagram readability with internal scrolling', clientSource.includes('minWidth: width') && clientSource.includes("overflowX: 'auto'"))
 check('client keeps accessible roles for diagram interactions', ['role="tablist"', 'role="tab"', 'role="tabpanel"', 'role="alert"', 'role="note"'].every(attribute => clientSource.includes(attribute)))
 check('interactive nodes respond to Enter and space', clientSource.includes("event.key !== 'Enter'") && clientSource.includes("event.key !== ' '"))
+check('unknown and inherited tone names use the default accent', ['constructor', '__proto__', 'toString', 'unknown'].every(tone => toneAccent(tone) === toneAccent('blue')))
 
 // --- 5. Built artifact -------------------------------------------------------
 group('5. Built client')
@@ -210,6 +208,11 @@ const danglingOnly = normalizeCanvasProps({
   diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] }] }],
 })
 check('a dangling edge is reported as dangling, not as malformed', danglingOnly.issues.join(',') === CANVAS_ISSUES.DANGLING_EDGE, danglingOnly.issues.join(','))
+const selfEdge = normalizeCanvasProps({
+  title: '自环',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'a' }] }] }],
+})
+check('an invisible self edge is removed and reported', selfEdge.diagrams[0].layers[0].edges.length === 0 && selfEdge.issues.join(',') === CANVAS_ISSUES.INVALID_EDGE)
 
 // The same repair can occur several times in one program. It must still be
 // reported once and only once, and repeated occurrences must not make the
@@ -281,18 +284,93 @@ check(
   LAYOUTS.every(layout => layout.badge !== 'spine' || layout.rail === true),
   LAYOUTS.filter(layout => layout.badge === 'spine').map(layout => layout.name).join(', ') || 'none',
 )
-check(
-  'the tallest layout fits the drawing area without scaling',
-  LAYOUT_NAMES.every(name => computeLayout(name, Array.from({ length: 8 }, (_, index) => ({
-    id: `n${index}`,
-    label: `N${index}`,
-  }))).height <= MAX_LAYOUT_HEIGHT),
-  `MAX_LAYOUT_HEIGHT ${MAX_LAYOUT_HEIGHT}`,
+const maxLayerNodes = Array.from(
+  { length: MAX_NODES_PER_LAYER },
+  (_, index) => ({ id: `n${index}`, label: `N${index}` }),
 )
 check(
+  'the tallest layout fits the drawing area without scaling',
+  LAYOUT_NAMES.every(name => computeLayout(name, maxLayerNodes).height <= MAX_LAYOUT_HEIGHT),
+  `MAX_LAYOUT_HEIGHT ${MAX_LAYOUT_HEIGHT}`,
+)
+
+// Flow boxes sit in one row, and a connection label is centred in the gap
+// between its two boxes. The gap therefore has to follow the label's estimated
+// width, not a fixed constant, or longer labels disappear under the boxes.
+const flowNodes = ['a', 'b', 'c', 'd'].map(id => ({ id, label: id.toUpperCase() }))
+const flowGapAfter = (geometry, index) => geometry.boxes[index + 1].x - geometry.boxes[index].x - geometry.boxWidth
+const bareFlow = computeLayout('flow', flowNodes, [])
+const labelledFlow = computeLayout('flow', flowNodes, [
+  { from: 'a', to: 'b', label: '确定采什么' },
+  { from: 'b', to: 'c', label: '数据' },
+  { from: 'c', to: 'd', label: 'API' },
+])
+check(
+  'flow baseline gap stays at its minimum without labels',
+  flowGapAfter(bareFlow, 0) === 34 && flowGapAfter(bareFlow, 1) === 34 && flowGapAfter(bareFlow, 2) === 34,
+  [0, 1, 2].map(index => flowGapAfter(bareFlow, index)).join(', '),
+)
+check(
+  'flow gap grows with the edge label it must hold',
+  flowGapAfter(labelledFlow, 0) > flowGapAfter(labelledFlow, 1)
+    && flowGapAfter(labelledFlow, 1) > flowGapAfter(labelledFlow, 2)
+    && flowGapAfter(labelledFlow, 2) >= 34,
+  [0, 1, 2].map(index => flowGapAfter(labelledFlow, index)).join(', '),
+)
+const longLabelFlow = computeLayout('flow', flowNodes, [{ from: 'a', to: 'b', label: '确定采集哪些数据' }])
+const mediumLabelFlow = computeLayout('flow', flowNodes, [{ from: 'a', to: 'b', label: '确定采什么' }])
+check(
+  'a longer label widens only its own flow gap',
+  flowGapAfter(longLabelFlow, 0) > flowGapAfter(mediumLabelFlow, 0)
+    && flowGapAfter(longLabelFlow, 1) === 34
+    && flowGapAfter(longLabelFlow, 2) === 34,
+  [0, 1, 2].map(index => flowGapAfter(longLabelFlow, index)).join(', '),
+)
+
+// Cycle boxes are axis-aligned rectangles on a ring. Their spacing must be
+// derived from the node count: with seven or eight nodes a fixed small canvas
+// makes the top and bottom neighbours overlap each other.
+const boxesOverlap = (a, b) => {
+  const overlapX = Math.min(a.x + a.width / 2, b.x + b.width / 2) - Math.max(a.x - a.width / 2, b.x - b.width / 2)
+  const overlapY = Math.min(a.y + a.height / 2, b.y + b.height / 2) - Math.max(a.y - a.height / 2, b.y - b.height / 2)
+  return overlapX > 0.001 && overlapY > 0.001
+}
+const cycleCounts = Array.from({ length: MAX_NODES_PER_LAYER }, (_, index) => index + 1)
+const cycleGeometries = cycleCounts.map(count => ({
+  count,
+  geometry: computeLayout('cycle', Array.from({ length: count }, (_, index) => ({ id: `n${index}`, label: `节点${index + 1}` }))),
+}))
+check(
+  'cycle boxes never overlap at any node count',
+  cycleGeometries.every(({ geometry }) => geometry.boxes.every((box, index, boxes) =>
+    boxes.slice(index + 1).every(other => !boxesOverlap(box, other)))),
+  cycleGeometries.map(({ count, geometry }) => `${count}:${geometry.width}`).join(', '),
+)
+check(
+  'cycle boxes stay inside the drawing square',
+  cycleGeometries.every(({ geometry }) => geometry.boxes.every(box =>
+    box.x - box.width / 2 >= -0.001
+    && box.y - box.height / 2 >= -0.001
+    && box.x + box.width / 2 <= geometry.width + 0.001
+    && box.y + box.height / 2 <= geometry.height + 0.001)),
+)
+check(
+  'cycle canvas grows as nodes crowd the ring',
+  cycleGeometries.every(({ geometry }, index, all) => index === 0 || geometry.width >= all[index - 1].geometry.width)
+    && cycleGeometries[MAX_NODES_PER_LAYER - 1].geometry.width > cycleGeometries[MAX_NODES_PER_LAYER - 3].geometry.width,
+  cycleGeometries.map(({ count, geometry }) => `${count}:${geometry.width}`).join(', '),
+)
+
+check(
   'no layout places a box outside its drawing area',
-  LAYOUT_NAMES.every(name => computeLayout(name, Array.from({ length: 8 }, (_, index) => ({ id: `n${index}`, label: `N${index}` })))
-    .boxes.every(({ x, y, width, height }, _, all) => x - width / 2 >= -1 && y - height / 2 >= -1 && x + width / 2 <= Math.max(...all.map(box => box.x)) + width && y + height / 2 <= MAX_LAYOUT_HEIGHT)),
+  LAYOUT_NAMES.every(name => {
+    const geometry = computeLayout(name, maxLayerNodes)
+    return geometry.boxes.every(box =>
+      box.x - box.width / 2 >= -0.001
+      && box.y - box.height / 2 >= -0.001
+      && box.x + box.width / 2 <= geometry.width + 0.001
+      && box.y + box.height / 2 <= geometry.height + 0.001)
+  }),
 )
 
 // --- 10. Visible arrow geometry ---------------------------------------------
@@ -312,6 +390,19 @@ const parserError = { source: 'parser', code: 'parse-failed', message: 'broken p
 const firstReport = recordFenceErrors(null, 'root = Canvas(', [parserError])
 check('a parser report is kept for its own code', resolveFenceError({ code: 'root = Canvas(', reported: firstReport, renderFailure: null }) === parserError)
 check('the same report keeps its identity to avoid extra renders', recordFenceErrors(firstReport, 'root = Canvas(', [parserError]) === firstReport)
+const collidingA = { source: 'a', code: 'b:c', message: 'd' }
+const collidingB = { source: 'a:b', code: 'c', message: 'd' }
+const collidingReport = recordFenceErrors(null, 'code', [collidingA])
+check('error comparison preserves field boundaries', recordFenceErrors(collidingReport, 'code', [collidingB]).errors[0] === collidingB)
+const mutableErrors = [parserError]
+const snapshot = recordFenceErrors(null, 'code', mutableErrors)
+mutableErrors[0] = null
+check('error reports snapshot the input array', snapshot.errors[0] === parserError)
+let recoveredReport
+try {
+  recoveredReport = recordFenceErrors({ code: 'code' }, 'code', [parserError])
+} catch {}
+check('a malformed previous report is replaced without throwing', recoveredReport?.errors[0] === parserError)
 check('a report for other code is not shown', resolveFenceError({ code: 'root = Canvas("ok", [])', reported: firstReport, renderFailure: null }) === null)
 check('an empty report renders normally', resolveFenceError({ code: 'root = Canvas(', reported: recordFenceErrors(null, 'root = Canvas(', []), renderFailure: null }) === null)
 const renderCrash = { code: 'root = Canvas("x", [])', error: { message: 'component threw' } }
@@ -370,7 +461,14 @@ check('the rendered canvas declares the layout it used', rendered.includes('data
 
 const tabbed = renderFence(multiLayer)
 check('a multi-layer diagram renders switchable tabs', tabbed.includes('role="tablist"') && tabbed.includes('role="tab"') && tabbed.includes('role="tabpanel"'))
-check('the active tab is the only tab stop', (tabbed.match(/tabindex="0"/g) ?? []).length >= 1 && tabbed.includes('aria-selected="true"'))
+const layerTabTags = [...tabbed.matchAll(/<button\b[^>]*\brole="tab"[^>]*>/g)].map(match => match[0])
+const tabStops = layerTabTags.filter(tag => /\btabindex="0"/.test(tag))
+const selectedTabs = layerTabTags.filter(tag => /\baria-selected="true"/.test(tag))
+check(
+  'only the selected layer tab is in the tab order',
+  layerTabTags.length === 2 && tabStops.length === 1 && selectedTabs.length === 1 && tabStops[0] === selectedTabs[0],
+  layerTabTags.join(' | '),
+)
 
 const repairedRender = renderFence(repairedProgram)
 check('a repaired program warns and keeps the source reachable', repairedRender.includes('role="note"') && repairedRender.includes('<details'))
@@ -409,10 +507,12 @@ check(
   manifest.files.includes('lib') && importedRuntimeModules.every(module => existsSync(module)),
   importedRuntimeModules.join(', '),
 )
+const expectedLibModules = [...readdirSync('src/host').filter(file => file.endsWith('.js')), 'client.js'].sort()
+const actualLibModules = readdirSync('lib').filter(file => file.endsWith('.js')).sort()
 check(
-  'the build produces every runtime module the package publishes',
-  ['index.js', 'openui-library.js', 'canvas-data.js', 'layouts.js', 'client.js'].every(file => existsSync(`lib/${file}`)),
-  readdirSync('lib').join(', '),
+  'built JavaScript modules exactly mirror the runtime sources',
+  JSON.stringify(actualLibModules) === JSON.stringify(expectedLibModules),
+  actualLibModules.join(', '),
 )
 // Build artifacts are generated, never committed: `npm run build` produces
 // them and `prepack` rebuilds them for every publish.
@@ -423,7 +523,6 @@ check('the generated artifacts are untracked', (() => {
   const ignored = read('.gitignore').split('\n').map(line => line.trim())
   return ignored.includes('lib/')
 })())
-check('handwritten runtime sources live in lib', ['index.js', 'openui-library.js', 'canvas-data.js', 'layouts.js'].every(file => existsSync(`lib/${file}`)))
 check('package README provides the detail-page fallback', existsSync('README.md') && read('README.md').includes('解析或渲染失败时'))
 check(
   'development docs list only files that exist',

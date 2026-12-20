@@ -45,15 +45,15 @@ function ComparisonTable({ table }) {
         <thead>
           <tr>
             {table.columns.map((column, index) => (
-              <th key={`${column}-${index}`} scope="col" style={styles.tableHead}>{column}</th>
+              <th key={index} scope="col" style={styles.tableHead}>{column}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {table.rows.map((row, rowIndex) => (
-            <tr key={`row-${rowIndex}`}>
+            <tr key={rowIndex}>
               {row.map((cell, columnIndex) => (
-                <td key={`cell-${columnIndex}`} style={styles.tableCell}>{cell}</td>
+                <td key={columnIndex} style={styles.tableCell}>{cell}</td>
               ))}
             </tr>
           ))}
@@ -67,7 +67,7 @@ function KeyPointCards({ cards }) {
   return (
     <div style={styles.cards}>
       {cards.map((card, index) => (
-        <div key={`card-${index}`} style={cardStyle(card.tone)}>
+        <div key={index} style={cardStyle(card.tone)}>
           <strong style={styles.cardTitle}>{card.title}</strong>
           <span style={styles.cardBody}>{card.body}</span>
         </div>
@@ -78,28 +78,26 @@ function KeyPointCards({ cards }) {
 
 export function Canvas({ props }) {
   const { t } = useFence()
-  const canvas = normalizeCanvasProps(props)
-  const { diagrams, table, cards } = canvas
+  const { title, subtitle, diagrams, table, cards, issues } = normalizeCanvasProps(props)
   const hasContent = Boolean(diagrams.length || table?.columns.length || cards.length)
 
   return (
     <section data-conversation-visually="1" style={styles.canvas}>
-      <h2 style={styles.canvasTitle}>{canvas.title || t('canvasTitle')}</h2>
-      {canvas.subtitle ? <p style={styles.subtitle}>{canvas.subtitle}</p> : null}
+      <h2 style={styles.canvasTitle}>{title || t('canvasTitle')}</h2>
+      {subtitle && <p style={styles.subtitle}>{subtitle}</p>}
+      <ContentWarning issues={issues} />
 
-      <ContentWarning issues={canvas.issues} />
-
-      {diagrams.length ? (
+      {diagrams.length > 0 && (
         <div style={styles.diagrams}>
           {diagrams.map((diagram, index) => (
-            <DiagramFigure key={`${index}-${diagram.title}`} diagram={diagram} index={index} count={diagrams.length} />
+            <DiagramFigure key={index} diagram={diagram} index={index} count={diagrams.length} />
           ))}
         </div>
-      ) : null}
+      )}
 
-      {table?.columns.length ? <ComparisonTable table={table} /> : null}
-      {cards.length ? <KeyPointCards cards={cards} /> : null}
-      {hasContent ? null : <p style={styles.muted}>{t('emptyCanvas')}</p>}
+      {table?.columns.length > 0 && <ComparisonTable table={table} />}
+      {cards.length > 0 && <KeyPointCards cards={cards} />}
+      {!hasContent && <p style={styles.muted}>{t('emptyCanvas')}</p>}
     </section>
   )
 }

@@ -5,7 +5,7 @@
  * the Client always draws our fixed interactive canvas for it.
  */
 import { z } from 'zod'
-import { LAYOUT_NAMES, describeLayouts } from './layouts.js'
+import { LAYOUT_NAMES, MAX_NODES_PER_LAYER, describeLayouts } from './layouts.js'
 
 const nodeSchema = z.object({
   id: z.string(),
@@ -90,15 +90,15 @@ const EXAMPLE = [
  *
  * `inlineMode` stays off: its generated section tells the model to answer in
  * plain text for "what is this?"/"explain" requests and assumes an existing
- * dashboard is being edited. `preamble` states the contract this library needs:
- * prose first, then one fenced program at the end.
+ * dashboard is being edited. `preamble` keeps explanatory prose outside the
+ * fenced OpenUI programs.
  */
 export const promptOptions = {
   preamble: '回答分两部分：代码块外面写讲解文字，代码块里面只写 openui-lang 程序。',
   examples: [EXAMPLE],
   additionalRules: [
     '每张 diagram 是一张独立的图，用 layers 表达同一张图的不同视角。',
-    'diagrams 给 1-3 张；每张图的 layers 给 1-6 个，每层 3-8 个节点（id, label, group, desc）和连线（from, to, label）。',
+    `diagrams 给 1-3 张；每张图的 layers 给 1-6 个，每层 3-${MAX_NODES_PER_LAYER} 个节点（id, label, group, desc）和连线（from, to, label）。`,
     ...describeLayouts(),
     '节点 id 在所属图层内唯一且有意义；连线的 from/to 只能引用同一图层内的节点，不可跨图层引用。',
     '跳过中间的可选参数时，每个空位写 null 占位：例如只填 cards 时写 Canvas("标题", diagrams, null, null, cards)。',

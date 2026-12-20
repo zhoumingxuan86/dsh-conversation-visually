@@ -6,21 +6,15 @@
  * that no other module names a token.
  */
 
-/**
- * Node and card accents, keyed by the `tone` a program declares.
- *
- * Null-prototype, because `tone` comes from model output: a plain object would
- * answer for inherited keys like `constructor` or `__proto__` and let a
- * non-colour value reach the CSS.
- */
-const ACCENTS = Object.assign(Object.create(null), {
+/** Node and card accents. Own-property checks keep model input out of the prototype chain. */
+const ACCENTS = Object.freeze({
   blue: '#2563eb', green: '#059669', amber: '#d97706', violet: '#7c3aed', slate: '#475569',
 })
 const DEFAULT_TONE = 'blue'
 
-/** The accent for a declared tone, falling back to the default. */
 export function toneAccent(tone) {
-  return ACCENTS[typeof tone === 'string' && tone in ACCENTS ? tone : DEFAULT_TONE]
+  const name = typeof tone === 'string' && Object.hasOwn(ACCENTS, tone) ? tone : DEFAULT_TONE
+  return ACCENTS[name]
 }
 
 /** A tinted background mixed from the accent, so cards follow the theme. */

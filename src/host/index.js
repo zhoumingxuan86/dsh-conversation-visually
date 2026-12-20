@@ -79,7 +79,7 @@ export function apply(ctx) {
   const status = referenceStatus()
 
   ctx.skills.register({
-    name: 'dsh-conversation-visually',
+    name,
     description: 'Use whenever the answer is educational / explanatory / knowledge-sharing: definitions ("什么是 X"), principles ("为什么"/"原理"), comparisons ("X 与 Y 区别"), architecture, processes/guides, or any 讲解/解释/科普/教学 request. May render an interactive illustrated canvas via ```openui-lang fenced Canvas programs (switchable diagram layers, table, key-point cards).',
     whenToUse: 'The answer teaches or explains a concept to the user, not when merely executing a task.',
     invocation: { modelInvocable: true, userInvocable: true },
@@ -89,6 +89,6 @@ export function apply(ctx) {
   })
 
   if (!status.ok) {
-    ctx.logger?.warn?.(`dsh-conversation-visually: lib/references/openui-lang.md is missing (${status.reason}); run "npm run build"`)
+    ctx.logger?.warn?.(`${name}: lib/references/openui-lang.md is missing (${status.reason}); run "npm run build"`)
   }
 }

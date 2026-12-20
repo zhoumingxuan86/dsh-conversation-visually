@@ -21,9 +21,9 @@ function tabTarget(key, index, count) {
 function LayerTabs({ layers, currentIndex, identifier, panelId, onSelect }) {
   const tabReferences = useRef([])
 
-  const select = (index, moveFocus) => {
+  const selectAndFocus = index => {
     onSelect(index)
-    if (moveFocus) tabReferences.current[index]?.focus()
+    tabReferences.current[index]?.focus()
   }
 
   return (
@@ -37,12 +37,12 @@ function LayerTabs({ layers, currentIndex, identifier, panelId, onSelect }) {
           aria-selected={index === currentIndex}
           aria-controls={panelId}
           tabIndex={index === currentIndex ? 0 : -1}
-          onClick={() => select(index, false)}
+          onClick={() => onSelect(index)}
           onKeyDown={event => {
             const next = tabTarget(event.key, index, layers.length)
             if (next === null) return
             event.preventDefault()
-            select(next, true)
+            selectAndFocus(next)
           }}
           style={{ ...styles.tab, ...(index === currentIndex ? styles.tabActive : styles.tabIdle) }}
         >
@@ -71,10 +71,10 @@ export function DiagramFigure({ diagram, index, count }) {
           {count > 1 ? `${t('figureLabel')} ${index + 1}. ` : ''}
           {diagram.title || t('untitledDiagram')}
         </span>
-        {diagram.caption ? <span style={styles.figureCaption}>{diagram.caption}</span> : null}
+        {diagram.caption && <span style={styles.figureCaption}>{diagram.caption}</span>}
       </figcaption>
 
-      {hasTabs ? (
+      {hasTabs && (
         <LayerTabs
           layers={layers}
           currentIndex={currentIndex}
@@ -82,18 +82,18 @@ export function DiagramFigure({ diagram, index, count }) {
           panelId={panelId}
           onSelect={setLayerIndex}
         />
-      ) : null}
+      )}
 
-      {layer ? (
+      {layer && (
         <div
           id={panelId}
           role="tabpanel"
           aria-labelledby={hasTabs ? `cv-tab-${identifier}-${currentIndex}` : undefined}
         >
-          {layer.summary ? <p style={styles.layerSummary}>{layer.summary}</p> : null}
+          {layer.summary && <p style={styles.layerSummary}>{layer.summary}</p>}
           <Diagram key={`${layer.id}-${currentIndex}`} layer={layer} identifier={identifier} />
         </div>
-      ) : null}
+      )}
     </figure>
   )
 }

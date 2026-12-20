@@ -20,7 +20,7 @@ const MESSAGE_KEYS = {
   [CANVAS_ISSUES.INVALID_EDGES]: 'issueInvalidEdge',
   [CANVAS_ISSUES.INVALID_EDGE]: 'issueInvalidEdge',
   [CANVAS_ISSUES.DANGLING_EDGE]: 'issueDanglingEdge',
-  [CANVAS_ISSUES.INVALID_TABLE]: 'issueTableRow',
+  [CANVAS_ISSUES.INVALID_TABLE]: 'issueInvalidTable',
   [CANVAS_ISSUES.INVALID_TABLE_ROW]: 'issueTableRow',
   [CANVAS_ISSUES.TABLE_COLUMN_MISMATCH]: 'issueTableRow',
   [CANVAS_ISSUES.INVALID_CARDS]: 'issueInvalidCard',

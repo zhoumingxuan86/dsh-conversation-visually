@@ -10,7 +10,7 @@ export function ErrorNotice({ error, empty = false }) {
     <section role="alert" data-conversation-visually-error style={styles.error}>
       <strong style={styles.errorTitle}>{t(empty ? 'emptyFenceTitle' : 'renderErrorTitle')}</strong>
       <div>{t(empty ? 'emptyFenceBody' : 'renderErrorBody')}</div>
-      {detail ? <div style={styles.errorDetail}>{detail}</div> : null}
+      {detail && <div style={styles.errorDetail}>{detail}</div>}
       <SourceDetails />
     </section>
   )

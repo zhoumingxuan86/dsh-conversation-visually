@@ -12,15 +12,13 @@
  * Run with `npm run build`. Everything it writes is untracked.
  */
 import { build } from 'esbuild'
-import { copyFile, mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineComponent, createLibrary, generateSystemPrompt } from '@openuidev/lang-core'
 import { buildOpenUILibrary, buildPrompt } from './src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
-
-const HOST_MODULES = ['index.js', 'openui-library.js', 'canvas-data.js', 'layouts.js']
 
 /** Build and wrap the Client without writing, so verification can compare it. */
 export async function buildClientBundle() {
@@ -55,13 +53,15 @@ ${body}
 `
 }
 
-/** Copy the Host modules into `lib/`, preserving their source form. */
+/** Copy every Host module into `lib/`, preserving its source form. */
 export async function copyHostModules() {
+  const modules = (await readdir('src/host', { withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name.endsWith('.js'))
+    .map(entry => entry.name)
+    .sort()
   await mkdir('lib', { recursive: true })
-  for (const module of HOST_MODULES) {
-    await copyFile(`src/host/${module}`, `lib/${module}`)
-  }
-  return HOST_MODULES.map(module => `lib/${module}`)
+  await Promise.all(modules.map(module => copyFile(`src/host/${module}`, `lib/${module}`)))
+  return modules.map(module => `lib/${module}`)
 }
 
 /** Generate the syntax reference the skill reads. */
@@ -74,6 +74,7 @@ export function buildReferenceDocument() {
 
 const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])
 if (isMainModule) {
+  await rm('lib', { recursive: true, force: true })
   const [client, hostFiles] = await Promise.all([buildClientBundle(), copyHostModules()])
   const { document, langCoreVersion } = buildReferenceDocument()
 

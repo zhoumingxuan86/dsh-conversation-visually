@@ -102,7 +102,7 @@ function normalizeEdges(input, nodes, issues) {
     if (!isRecord(candidate)) return undefined
     const from = toIdentifier(candidate.from)
     const to = toIdentifier(candidate.to)
-    if (!from || !to) return undefined
+    if (!from || !to || from === to) return drop(issues, CANVAS_ISSUES.INVALID_EDGE)
     // Edges resolve within their own layer, so an id that exists only in
     // another layer is still dangling.
     if (!identifiers.has(from) || !identifiers.has(to)) return drop(issues, CANVAS_ISSUES.DANGLING_EDGE)

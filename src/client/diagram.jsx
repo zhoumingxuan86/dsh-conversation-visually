@@ -16,12 +16,12 @@ function Decorations({ layout, geometry }) {
   const { width, height, radius, spineX, boxes } = geometry
   return (
     <>
-      {layout.ring && boxes.length > 1 ? (
+      {layout.ring && boxes.length > 1 && (
         <circle cx={width / 2} cy={height / 2} r={radius} style={styles.svgRing} />
-      ) : null}
-      {layout.rail ? (
+      )}
+      {layout.rail && (
         <line x1={spineX} y1={16} x2={spineX} y2={height - 16} style={styles.svgSpine} />
-      ) : null}
+      )}
     </>
   )
 }
@@ -40,11 +40,11 @@ function Edges({ edges, boxes, boxWidth, boxHeight, markerId }) {
           style={styles.svgEdge}
           markerEnd={`url(#${markerId})`}
         />
-        {edge.label ? (
+        {edge.label && (
           <text x={(start.x + end.x) / 2} y={(start.y + end.y) / 2 - 6} textAnchor="middle" style={styles.svgEdgeLabel}>
             {edge.label}
           </text>
-        ) : null}
+        )}
       </g>
     )
   })
@@ -88,7 +88,6 @@ function NodeBox({ layout, box, index, geometry, selected, onSelect, detailsId }
       role="button"
       tabIndex={0}
       aria-label={node.label}
-      aria-pressed={selected}
       aria-expanded={selected}
       aria-controls={selected ? detailsId : undefined}
       onClick={() => onSelect(node.id)}
@@ -127,12 +126,12 @@ function NodeBox({ layout, box, index, geometry, selected, onSelect, detailsId }
 export function Diagram({ layer, identifier }) {
   const { t } = useFence()
   const [selectedNodeId, setSelectedNodeId] = useState(null)
-  // Both ids derive from the figure's, so one fence needs a single `useId`.
+  // Both ids derive from the figure identifier, so each figure needs one `useId`.
   const markerId = `cv-arrow-${identifier}`
   const detailsId = `cv-details-${identifier}`
 
   const layout = layoutDefinition(layer.layout)
-  const geometry = computeLayout(layout.name, layer.nodes)
+  const geometry = computeLayout(layout.name, layer.nodes, layer.edges)
   const { boxes, width, height, boxWidth, boxHeight } = geometry
   const positions = new Map(boxes.map(box => [box.node.id, box]))
   const selectedNode = layer.nodes.find(node => node.id === selectedNodeId) ?? null
@@ -150,9 +149,9 @@ export function Diagram({ layer, identifier }) {
           style={{ ...styles.svg, minWidth: width, maxHeight: MAX_LAYOUT_HEIGHT }}
         >
           <Decorations layout={layout} geometry={geometry} />
-          {layout.edges ? (
+          {layout.edges && (
             <Edges edges={layer.edges} boxes={positions} boxWidth={boxWidth} boxHeight={boxHeight} markerId={markerId} />
-          ) : null}
+          )}
           <ArrowMarker markerId={markerId} />
           {boxes.map((box, index) => (
             <NodeBox
@@ -168,11 +167,11 @@ export function Diagram({ layer, identifier }) {
           ))}
         </svg>
       </div>
-      {selectedNode ? (
+      {selectedNode && (
         <div id={detailsId} role="status" style={{ ...styles.note, ...styles.nodeDetails }}>
           <strong>{selectedNode.label}</strong>：{selectedNode.desc || t('noDetails')}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }
