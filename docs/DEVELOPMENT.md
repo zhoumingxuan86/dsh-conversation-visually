@@ -6,28 +6,39 @@
 
 ```
 lib/             运行时文件（发布内容）
-  index.js       Host 入口：注册技能与语法资源
-  client.js      Client 产物，由 src/ 构建，不要手改
-  openui-library.js  Canvas 组件库与提示词配置
-  canvas-data.js 几何计算与属性归一化
+  index.js          Host 入口：注册技能与语法资源
+  client.js         Client 产物，由 src/ 构建，不要手改
+  openui-library.js Canvas 组件库与提示词配置
+  canvas-data.js    属性归一化与边几何
+  layouts.js        布局定义、几何与绘图提示（单一来源）
 src/             仅 Client 的待构建源码
-  index.jsx      渲染器主入口
-  fence-state.js 围栏错误状态
-  jsx-runtime-shim.js
+  index.jsx         围栏外壳：错误处理与插件装配
+  canvas.jsx        Canvas 渲染：标题、图、表、卡片、源码折叠块
+  diagram-figure.jsx 图表容器与图层切换标签
+  diagram.jsx       单层矢量图：装饰、连线、节点
+  error-notice.jsx  解析/渲染失败提示
+  styles.js         色调与全部内联样式（唯一命名主题变量的文件）
+  messages.js       修复类别到文案键的映射
+  fence-context.js  围栏内共享的 t 与源码
+  fence-state.js    围栏错误状态
 references/      技能语法规范（生成物）
 docs/            插件详情页文档与预览图
 locale/          中英文案与详情页元数据
 ```
+
+Client 源码按职责拆分：`index.jsx` 只管围栏与插件，视觉组件不碰注册逻辑。主题变量集中在 `styles.js`，`verify` 会检查其他文件不再出现 `--dsw-alias-*`，因此换配色是改一个文件的事。
 
 ## 构建与验证
 
 ```bash
 npm run build            # 用 esbuild 重新打包 lib/client.js（React 由 DSH 模块表提供）
 npm run build:reference  # 按当前 OpenUI 版本重新生成 references/openui-lang.md
-npm run verify           # 回归检查：完整生成物同步、数据修复、几何、提示词、遥测与 Lang 解析
+npm run verify           # 回归检查：生成物同步、数据修复、布局、几何、提示词、遥测、Lang 解析与端到端渲染
 ```
 
-修改渲染器请编辑 `src/index.jsx`；修改组件库或提示词配置请编辑 `lib/openui-library.js`。改完必须重新 build 并 verify。
+修改渲染器请编辑 `src/` 下对应模块；修改组件库或提示词配置请编辑 `lib/openui-library.js`；新增布局请编辑 `lib/layouts.js`（表里加一项即可，schema 枚举、归一化、提示词和绘制提示都从它派生）。改完必须重新 build 并 verify。
+
+`verify.mjs` 第 12 组会加载真正的 `lib/client.js` 产物、注册真正的围栏组件并渲染，因此导入写错或组件丢失无法通过验证。
 
 ## 语法规范文件
 
