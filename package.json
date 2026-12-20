@@ -45,6 +45,7 @@
     "lib/client.js",
     "lib/openui-library.js",
     "lib/canvas-data.js",
+    "lib/layouts.js",
     "cordis.patch.yml",
     "locale/*.json",
     "references",

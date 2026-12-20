@@ -19,7 +19,7 @@
 
 Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
 
-Canvas(title: string, diagrams: {title: string, caption?: string, layers: {id: string, name: string, summary?: string, nodes: {id: string, label: string, group?: string, desc?: string}[], edges?: {from: string, to: string, label?: string}[]}[]}[], subtitle?: string, table?: {columns: string[], rows: string[][]}, cards?: {title: string, body: string, tone?: string}[]) — An interactive illustrated explanation canvas. It holds one or more diagrams (each diagram is a titled figure with its own switchable layers of nodes and edges), an optional comparison table, and key-point cards. Use it for any educational or explanatory answer.
+Canvas(title: string, diagrams: {title: string, caption?: string, layers: {id: string, name: string, summary?: string, layout?: "grid" | "flow" | "stack" | "cycle" | "timeline", nodes: {id: string, label: string, group?: string, desc?: string}[], edges?: {from: string, to: string, label?: string}[]}[]}[], subtitle?: string, table?: {columns: string[], rows: string[][]}, cards?: {title: string, body: string, tone?: string}[]) — An interactive illustrated explanation canvas. It holds one or more diagrams (each diagram is a titled figure with its own switchable layers of nodes and edges), an optional comparison table, and key-point cards. Use it for any educational or explanatory answer.
 
 ## 书写顺序
 openui-lang 支持先引用后定义，因此第一行先写 `root = Canvas(...)`，界面结构会先出现，数据随后填充。
@@ -41,6 +41,9 @@ cards = [{"title": "本质", "body": "资产复用机制", "tone": "blue"}]
 
 - 每张 diagram 是一张独立的图，用 layers 表达同一张图的不同视角，不要重复同一张图。
 - diagrams 给 1-3 张；每张图的 layers 给 1-6 个，每层 3-8 个节点（id, label, group, desc）和连线（from, to, label）。
+- 每层用 layout 指定形态，省略时为 grid。
+- layout 取值：grid 表示没有明确方向的关系网；flow 表示从左到右的步骤或数据流；stack 表示自上而下的分层或包含关系；cycle 表示闭环循环；timeline 表示时间或阶段推进。
+- edges 只在 grid、flow 下画箭头；stack、cycle、timeline 靠排列本身表达顺序。
 - 节点 id 在所属图层内唯一且有意义；连线的 from/to 只能引用同一图层内的节点，不可跨图层引用。
 - 跳过中间的可选参数时，每个空位写 null 占位：例如只填 cards 时写 Canvas("标题", diagrams, null, null, cards)。
 - table 和 cards 可选；cards 给 3-6 个要点，tone 可取 blue/green/amber/violet/slate。

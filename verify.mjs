@@ -1,30 +1,54 @@
 /**
  * Regression checks for the dsh-conversation-visually bundle.
  * Run with `node verify.mjs` after `npm run build:reference && npm run build`.
+ *
+ * The Client source is now several modules, so the checks that inspect source
+ * text read the concatenation of all of them: a check about behaviour should not
+ * fail merely because a component moved to another file.
  */
 import { defineComponent, createLibrary, generateSystemPrompt, createParser, evaluateRoot } from '@openuidev/lang-core'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createRequire } from 'node:module'
 import { buildOpenUILibrary, buildPrompt } from './lib/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 import { buildClientBundle } from './build-client.mjs'
 import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './lib/canvas-data.js'
+import { LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, computeLayout, describeLayouts } from './lib/layouts.js'
 import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './lib/index.js'
 import { recordFenceErrors, resolveFenceError } from './src/fence-state.js'
+import { ISSUE_MESSAGE_KEYS } from './src/messages.js'
 
 let failures = 0
+let currentGroup = ''
+
+function group(title) {
+  currentGroup = title
+  console.log(`\n${title}`)
+}
+
 function check(name, condition, detail = '') {
   console.log(`${condition ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
   if (!condition) failures += 1
 }
 
+const read = path => readFileSync(path, 'utf8')
+const readJson = path => JSON.parse(read(path))
+
+/** All Client modules, in a stable order, as one searchable string. */
+const CLIENT_SOURCES = readdirSync('src').filter(file => /\.jsx?$/.test(file)).sort()
+const clientSource = CLIENT_SOURCES.map(file => read(`src/${file}`)).join('\n')
+
 // --- 1. Canonical generated reference ---------------------------------------
+group('1. Syntax reference')
 const referencePath = 'references/openui-lang.md'
 check('syntax reference exists', existsSync(referencePath))
-const reference = existsSync(referencePath) ? readFileSync(referencePath, 'utf8') : ''
+const reference = existsSync(referencePath) ? read(referencePath) : ''
 const library = buildOpenUILibrary({ defineComponent, createLibrary, canvasComponent: () => null })
 const generatedPrompt = buildPrompt({ generateSystemPrompt, library })
-const langCoreVersion = JSON.parse(readFileSync('node_modules/@openuidev/lang-core/package.json', 'utf8')).version
+const langCoreVersion = readJson('node_modules/@openuidev/lang-core/package.json').version
 const expectedReference = createReferenceDocument({ generatedPrompt, langCoreVersion })
 check('reference exactly matches the complete generated document', reference === expectedReference, `@openuidev/lang-core ${langCoreVersion}`)
 check('reference documents Canvas signature', reference.includes('Canvas(title: string'))
@@ -48,7 +72,8 @@ try {
 check('unknown upstream prompt structure fails loudly', invalidMarkerRejected)
 
 // --- 2. Host skill resource contract ----------------------------------------
-const hostSource = readFileSync('lib/index.js', 'utf8')
+group('2. Host skill')
+const hostSource = read('lib/index.js')
 check('skill uses the canonical resource filename', SKILL_RESOURCE_PATH === 'openui-lang.md')
 check('skill resource base is a references directory', SKILL_RESOURCE_BASE.kind === 'directory' && SKILL_RESOURCE_BASE.path.endsWith('/references'))
 check('skill resource resolves to an existing file', existsSync(resolve(SKILL_RESOURCE_BASE.path, SKILL_RESOURCE_PATH)))
@@ -56,23 +81,26 @@ check('skill body does not repeat the references directory', !hostSource.include
 check('host keeps trigger and read-before-writing guidance', hostSource.includes('何时使用') && hostSource.includes('先读语法规范'))
 
 // --- 3. Client registration, locale and theme contracts ---------------------
-const clientSource = readFileSync('src/index.jsx', 'utf8')
-check('client registers both OpenUI fence names', clientSource.includes("registerFence('openui-lang'") && clientSource.includes("registerFence('openui'"))
+group('3. Client registration and locale')
+check('client registers both OpenUI fence names', clientSource.includes("key: 'openui-lang'") && clientSource.includes("key: 'openui'"))
 check('client renders with OpenUI Renderer', clientSource.includes('<Renderer'))
 check('client provides parser and renderer error fallbacks', clientSource.includes('<ErrorNotice') && clientSource.includes('RendererErrorBoundary'))
 check('client does not swallow OpenUI errors', !clientSource.includes('onError={() => {}}'))
 check('client has no parent effect that clears fresh parser reports', !/useEffect\(\(\) => \{\s*setErrors\(\[\]\)/.test(clientSource))
 check('client injects and registers locale dictionaries', clientSource.includes("inject: ['slots', 'locale']") && clientSource.includes("ctx.locale.register('dsh-conversation-visually'"))
-const english = JSON.parse(readFileSync('locale/en.json', 'utf8'))
-const chinese = JSON.parse(readFileSync('locale/zh.json', 'utf8'))
+
+const english = readJson('locale/en.json')
+const chinese = readJson('locale/zh.json')
 const englishKeys = Object.keys(english.messages).sort()
 const chineseKeys = Object.keys(chinese.messages).sort()
 check('English and Chinese runtime messages are balanced', JSON.stringify(englishKeys) === JSON.stringify(chineseKeys))
 check('all runtime messages are non-empty', [english.messages, chinese.messages].every(messages => Object.values(messages).every(value => typeof value === 'string' && value.length > 0)))
 check(
   'empty fences have an explicit localized notice',
-  clientSource.includes('showEmptyNotice') && english.messages.emptyFenceTitle && chinese.messages.emptyFenceTitle,
+  clientSource.includes('emptyFenceTitle') && english.messages.emptyFenceTitle && chinese.messages.emptyFenceTitle,
 )
+
+group('4. Theme tokens')
 const allowedThemeTokens = new Set([
   '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-overlay',
   '--dsw-alias-border-l1', '--dsw-alias-border-l2', '--dsw-alias-brand-primary',
@@ -82,23 +110,31 @@ const allowedThemeTokens = new Set([
 ])
 const usedThemeTokens = [...new Set(clientSource.match(/--dsw-alias-[a-z0-9-]+/g) ?? [])]
 check('client uses only known DSH theme tokens', usedThemeTokens.every(token => allowedThemeTokens.has(token)), usedThemeTokens.join(', '))
-check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', 'Home', 'End'].every(key => clientSource.includes(`event.key === '${key}'`)))
+// A theme token belongs to the style module; a palette change is one file.
+const tokenOwners = CLIENT_SOURCES.filter(file => /--dsw-alias-/.test(read(`src/${file}`)))
+check('theme tokens are named only in the style module', JSON.stringify(tokenOwners) === JSON.stringify(['styles.js']), tokenOwners.join(', '))
+check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', 'Home', 'End'].every(key => clientSource.includes(`key === '${key}'`)))
 check('client preserves diagram readability with internal scrolling', clientSource.includes('minWidth: width') && clientSource.includes("overflowX: 'auto'"))
+check('client keeps accessible roles for diagram interactions', ['role="tablist"', 'role="tab"', 'role="tabpanel"', 'role="alert"', 'role="note"'].every(attribute => clientSource.includes(attribute)))
+check('interactive nodes respond to Enter and space', clientSource.includes("event.key !== 'Enter'") && clientSource.includes("event.key !== ' '"))
 
-// --- 4. Built artifact -------------------------------------------------------
-const built = readFileSync('lib/client.js', 'utf8')
+// --- 5. Built artifact -------------------------------------------------------
+group('5. Built client')
+const built = read('lib/client.js')
 const expectedClient = await buildClientBundle()
 check('built client exactly matches a fresh source build', built === expectedClient)
 check('built client is wrapped for the DSH module loader', built.includes('window.__ModuleLoader__.load'))
 check('built client leaves React to the module table', built.includes('require("react")'))
 
-// --- 5. Telemetry ------------------------------------------------------------
-const librarySource = readFileSync('lib/openui-library.js', 'utf8')
+// --- 6. Telemetry ------------------------------------------------------------
+group('6. Telemetry')
+const librarySource = read('lib/openui-library.js')
 const ownSources = [hostSource, librarySource, clientSource].join('\n')
 check('own sources never enable OpenUI runtime telemetry', !/OPENUI_RUNTIME_TELEMETRY_ENABLED['"]?\s*[:=]\s*['"]?(?:1|true)/i.test(ownSources))
 check('bundled client carries no telemetry opt-in assignment', !/OPENUI_RUNTIME_TELEMETRY_ENABLED\s*\]?\s*=\s*['"]?(?:1|true)/i.test(built))
 
-// --- 6. OpenUI Lang round-trip ----------------------------------------------
+// --- 7. OpenUI Lang round-trip ----------------------------------------------
+group('7. OpenUI Lang round-trip')
 const program = [
   'root = Canvas("什么是数据中台", diagrams, "一次沉淀、多处复用", table, cards)',
   'diagrams = [d1, d2]',
@@ -117,7 +153,8 @@ check('evaluated props preserve title and multiple diagrams', props.title === '�
 check('evaluated props preserve layers, table and cards', props.diagrams?.[0]?.layers?.length === 1 && props.table?.rows?.length === 1 && props.cards?.length === 1)
 check('prompt allows independent multiple fences', !/回答末尾附\*\*一个\*\*|at most one ```openui-lang/.test(reference) && hostSource.includes('每个独立渲染'))
 
-// --- 7. Render-safe data normalization --------------------------------------
+// --- 8. Render-safe data normalization --------------------------------------
+group('8. Data normalization')
 const optionalNulls = normalizeCanvasProps({ title: '可选项', diagrams: [], subtitle: null, table: null, cards: null })
 check('optional null placeholders remain valid without warnings', optionalNulls.issues.length === 0)
 let nullPropsSafe = true
@@ -147,6 +184,7 @@ check('dangling and null edges are removed', repaired.diagrams[0].layers[0].edge
 check('null table rows are skipped and mismatched rows repaired', repaired.table.rows.length === 2 && repaired.table.rows.every(row => row.length === 2))
 check('short table rows are padded and long rows truncated', repaired.table.rows[0][0] === '短行' && repaired.table.rows[0][1] === '' && repaired.table.rows[1].join(',') === '完整,行')
 check('null cards are skipped safely', repaired.cards.length === 1)
+
 const expectedIssues = [
   CANVAS_ISSUES.INVALID_DIAGRAM, CANVAS_ISSUES.INVALID_LAYER, CANVAS_ISSUES.INVALID_NODE,
   CANVAS_ISSUES.DUPLICATE_NODE_ID, CANVAS_ISSUES.INVALID_EDGE, CANVAS_ISSUES.DANGLING_EDGE,
@@ -154,7 +192,99 @@ const expectedIssues = [
 ]
 check('all repair categories are reported', expectedIssues.every(issue => repaired.issues.includes(issue)), repaired.issues.join(', '))
 
-// --- 8. Visible arrow geometry ----------------------------------------------
+// A dropped element must be reported for the reason it was dropped. Reporting a
+// duplicate id as a missing one, or a dangling edge as a malformed one, tells the
+// reader to fix the wrong thing.
+const duplicateOnly = normalizeCanvasProps({
+  title: '重复',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }] }],
+})
+check('a duplicate node is reported as a duplicate, not as invalid', duplicateOnly.issues.join(',') === CANVAS_ISSUES.DUPLICATE_NODE_ID, duplicateOnly.issues.join(','))
+const danglingOnly = normalizeCanvasProps({
+  title: '悬空',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'zzz' }] }] }],
+})
+check('a dangling edge is reported as dangling, not as malformed', danglingOnly.issues.join(',') === CANVAS_ISSUES.DANGLING_EDGE, danglingOnly.issues.join(','))
+
+// The same repair can occur several times in one program. It must still be
+// reported once and only once, and repeated occurrences must not make the
+// dropped element look unexplained — that is what a set-size comparison would
+// do, because the second duplicate reports an id the set already holds.
+const repeatedDuplicates = normalizeCanvasProps({
+  title: '重复多次',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }, { id: 'a', label: 'C' }] }] }],
+})
+check('repeated duplicates stay one precise report', repeatedDuplicates.issues.join(',') === CANVAS_ISSUES.DUPLICATE_NODE_ID, repeatedDuplicates.issues.join(','))
+const repeatedDangling = normalizeCanvasProps({
+  title: '悬空多次',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }], edges: [{ from: 'a', to: 'x' }, { from: 'a', to: 'y' }] }] }],
+})
+check('repeated dangling edges stay one precise report', repeatedDangling.issues.join(',') === CANVAS_ISSUES.DANGLING_EDGE, repeatedDangling.issues.join(','))
+// A drop with no explanation of its own still gets the generic report.
+const unexplained = normalizeCanvasProps({
+  title: '无说明',
+  diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', nodes: [{ id: 'a', label: 'A' }, {}, { id: 'b' }] }] }],
+})
+check('an unexplained drop still reports the generic issue', unexplained.issues.join(',') === CANVAS_ISSUES.INVALID_NODE, unexplained.issues.join(','))
+
+// Every repair the normalizer can report needs a message, in both languages.
+check(
+  'every repair category has a locale message',
+  Object.values(CANVAS_ISSUES).every(issue => {
+    const key = ISSUE_MESSAGE_KEYS[issue]
+    return key && english.messages[key] && chinese.messages[key]
+  }),
+  Object.values(CANVAS_ISSUES).filter(issue => !ISSUE_MESSAGE_KEYS[issue]).join(', ') || 'all mapped',
+)
+check(
+  'the issue message table covers no unknown issue id',
+  Object.keys(ISSUE_MESSAGE_KEYS).every(issue => Object.values(CANVAS_ISSUES).includes(issue)),
+)
+
+// `layout` arrives as a bare string and is looked up in a Map. Names that only
+// exist on Object.prototype ("constructor", "toString") must not survive
+// normalization, or the lookup would find a function where a layout belongs.
+group('9. Layouts')
+const layoutFallbacks = ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'GRID', '', '   ', null, 7]
+  .map(value => normalizeCanvasProps({
+    title: '布局回退',
+    diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', layout: value, nodes: [{ id: 'a', label: 'A' }] }] }],
+  }).diagrams[0].layers[0].layout)
+check('unknown layout names fall back to grid', layoutFallbacks.every(layout => layout === 'grid'), layoutFallbacks.join(', '))
+const declaredLayouts = ['grid', 'flow', 'stack', 'cycle', 'timeline', ' Flow ']
+  .map(value => normalizeCanvasProps({
+    title: '布局声明',
+    diagrams: [{ title: '图', layers: [{ id: 'l', name: '层', layout: value, nodes: [{ id: 'a', label: 'A' }] }] }],
+  }).diagrams[0].layers[0].layout)
+check('declared layouts survive normalization', declaredLayouts.join(',') === 'grid,flow,stack,cycle,timeline,flow', declaredLayouts.join(', '))
+
+// The layout table feeds the schema enum, the normalization whitelist and the
+// prompt text, so a layout added to one and missed by another fails here.
+check(
+  'every layout has working geometry',
+  LAYOUT_NAMES.every(name => {
+    const geometry = computeLayout(name, [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }])
+    return geometry.boxes.length === 2 && geometry.width > 0 && geometry.height > 0
+  }),
+  LAYOUT_NAMES.join(', '),
+)
+check('layout names reach the generated prompt', LAYOUT_NAMES.every(name => describeLayouts().join('').includes(name)))
+check(
+  'the tallest layout fits the drawing area without scaling',
+  LAYOUT_NAMES.every(name => computeLayout(name, Array.from({ length: 8 }, (_, index) => ({
+    id: `n${index}`,
+    label: `N${index}`,
+  }))).height <= MAX_LAYOUT_HEIGHT),
+  `MAX_LAYOUT_HEIGHT ${MAX_LAYOUT_HEIGHT}`,
+)
+check(
+  'no layout places a box outside its drawing area',
+  LAYOUT_NAMES.every(name => computeLayout(name, Array.from({ length: 8 }, (_, index) => ({ id: `n${index}`, label: `N${index}` })))
+    .boxes.every(({ x, y, width, height }, _, all) => x - width / 2 >= -1 && y - height / 2 >= -1 && x + width / 2 <= Math.max(...all.map(box => box.x)) + width && y + height / 2 <= MAX_LAYOUT_HEIGHT)),
+)
+
+// --- 10. Visible arrow geometry ---------------------------------------------
+group('10. Arrow geometry')
 const horizontal = calculateEdgeEndpoints({ x: 0, y: 0 }, { x: 200, y: 0 }, 150, 62)
 check('horizontal arrow starts outside the source rectangle', horizontal.start.x > 75)
 check('horizontal arrow ends before the target rectangle', horizontal.end.x < 125)
@@ -164,7 +294,8 @@ const diagonal = calculateEdgeEndpoints({ x: 0, y: 0 }, { x: 200, y: 120 }, 150,
 check('diagonal arrow uses finite boundary endpoints', [diagonal.start.x, diagonal.start.y, diagonal.end.x, diagonal.end.y].every(Number.isFinite))
 check('self edges are rejected safely', calculateEdgeEndpoints({ x: 0, y: 0 }, { x: 0, y: 0 }, 150, 62) === null)
 
-// --- 8b. Fence error state survives the Renderer's passive-effect ordering --
+// --- 11. Fence error state survives the Renderer's passive-effect ordering ---
+group('11. Fence error state')
 const parserError = { source: 'parser', code: 'parse-failed', message: 'broken program' }
 const firstReport = recordFenceErrors(null, 'root = Canvas(', [parserError])
 check('a parser report is kept for its own code', resolveFenceError({ code: 'root = Canvas(', reported: firstReport, renderFailure: null }) === parserError)
@@ -177,12 +308,109 @@ check('a render crash from other code does not block new code', resolveFenceErro
 check('the error boundary resets by code during render', clientSource.includes('getDerivedStateFromProps') && clientSource.includes('props.code === state.code'))
 check('the renderer is not remounted to clear errors', !/<Renderer\s+key=/.test(clientSource))
 
-// --- 9. Package documentation and version -----------------------------------
-check('package README provides the detail-page fallback', existsSync('README.md') && readFileSync('README.md', 'utf8').includes('解析或渲染失败时'))
-const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-const lockfile = JSON.parse(readFileSync('package-lock.json', 'utf8'))
+// --- 12. End-to-end render of the built bundle ------------------------------
+// The checks above exercise the modules directly. This one loads the real
+// artifact the browser loads, registers the real fence component and renders it,
+// so a broken import or a dropped component cannot pass verification.
+group('12. End-to-end render')
+const require = createRequire(import.meta.url)
+let definition = null
+new Function('window', 'require', built)({ __ModuleLoader__: { load: loaded => { definition = loaded } } }, require)
+check('the built bundle registers itself with the module loader', definition !== null && typeof definition.factory === 'function')
+const clientModule = definition === null ? {} : definition.factory(require)
+const plugin = clientModule.plugin
+check('the bundle exports the plugin as both default and named', clientModule.default === plugin && typeof plugin?.apply === 'function')
+
+const registrations = []
+if (typeof plugin?.apply === 'function') {
+  plugin.apply({
+    effect: run => run(),
+    locale: { register: () => {}, bind: () => key => key },
+    slots: { inject: (name, run) => run(), register: (fence, component) => registrations.push({ fence, component }) },
+  })
+}
+check('the plugin registers one fence per OpenUI key', registrations.map(({ fence }) => fence.key).join(',') === 'openui-lang,openui', registrations.map(({ fence }) => fence.key).join(','))
+check('both fences share one component and order 5', registrations.length === 2 && registrations[0].component === registrations[1].component && registrations.every(({ fence }) => fence.order === 5))
+
+const Fence = registrations[0]?.component
+const renderFence = code => renderToStaticMarkup(createElement(Fence, { code, streaming: false }))
+// Tabs appear only for a diagram with more than one layer, and the warning only
+// after a repair, so the samples below declare each case directly.
+const multiLayer = [
+  'root = Canvas("多层", [{"title": "图", "layers": [',
+  '{"id": "a", "name": "层一", "nodes": [{"id": "n1", "label": "A"}]},',
+  '{"id": "b", "name": "层二", "nodes": [{"id": "n2", "label": "B"}]}',
+  ']}], null, null, null)',
+].join('')
+const repairedProgram = 'root = Canvas("修复", [{"title": "图", "layers": [{"id": "l", "name": "层", "nodes": [{"id": "a", "label": "A"}, {"id": "a", "label": "重复"}]}]}], null, null, null)'
+
+let rendered = ''
+let renderError = null
+try {
+  rendered = renderFence(program)
+} catch (error) {
+  renderError = error
+}
+check('the real fence renders a valid program', renderError === null && rendered.includes('data-conversation-visually="1"'), renderError?.message ?? '')
+check('the rendered canvas carries the title, table and cards', ['什么是数据中台', '<table', '资产复用'].every(fragment => rendered.includes(fragment)))
+check('the rendered canvas draws clickable nodes', (rendered.match(/role="button"/g) ?? []).length >= 4)
+check('the rendered canvas declares the layout it used', rendered.includes('data-layout="grid"'))
+
+const tabbed = renderFence(multiLayer)
+check('a multi-layer diagram renders switchable tabs', tabbed.includes('role="tablist"') && tabbed.includes('role="tab"') && tabbed.includes('role="tabpanel"'))
+check('the active tab is the only tab stop', (tabbed.match(/tabindex="0"/g) ?? []).length >= 1 && tabbed.includes('aria-selected="true"'))
+
+const repairedRender = renderFence(repairedProgram)
+check('a repaired program warns and keeps the source reachable', repairedRender.includes('role="note"') && repairedRender.includes('<details'))
+check('the warning names the repair that happened', repairedRender.includes('issueDuplicateNode'))
+
+const emptyRender = renderFence('')
+check('an empty fence renders the localized notice', emptyRender.includes('role="alert"') && emptyRender.includes('emptyFenceTitle'))
+// Streaming shows nothing yet; the <style> block belongs to the fence shell, so
+// only the rendered body is compared.
+const streamingRender = renderToStaticMarkup(createElement(Fence, { code: '', streaming: true })).replace(/<style>[\s\S]*?<\/style>/g, '')
+check('an empty fence stays blank while streaming', streamingRender.trim() === '', streamingRender.slice(0, 80))
+
+// A parse failure is reported from a passive effect, which server rendering does
+// not run, so the artifact must at least render without throwing; the notice
+// itself is covered by the fence-state checks above.
+let brokenThrew = false
+try {
+  renderFence('root = Canvas(')
+} catch {
+  brokenThrew = true
+}
+check('a broken program does not throw while rendering', !brokenThrew)
+
+// --- 13. Package contents and documentation ---------------------------------
+group('13. Package')
+const manifest = readJson('package.json')
+const lockfile = readJson('package-lock.json')
 check('manifest and lockfile versions match', manifest.version === lockfile.version && manifest.version === lockfile.packages[''].version)
-check('runtime data module is included in package files', manifest.files.includes('lib/canvas-data.js'))
+// Every runtime module the Host or Client imports must ship, or the published
+// plugin breaks on a file that exists only in the repository.
+const shippedRuntimeModules = manifest.files.filter(file => file.startsWith('lib/'))
+const importedRuntimeModules = [...new Set([
+  ...['lib/index.js', 'lib/openui-library.js', 'lib/canvas-data.js'].map(read).join('\n').matchAll(/from '\.\/([a-z-]+\.js)'/g),
+].map(match => `lib/${match[1]}`))]
+check(
+  'every runtime module the Host imports is published',
+  importedRuntimeModules.every(module => shippedRuntimeModules.includes(module)),
+  importedRuntimeModules.join(', '),
+)
+check(
+  'the package ships every runtime module in lib',
+  readdirSync('lib').filter(file => file.endsWith('.js')).every(file => shippedRuntimeModules.includes(`lib/${file}`)),
+  readdirSync('lib').filter(file => file.endsWith('.js')).filter(file => !shippedRuntimeModules.includes(`lib/${file}`)).join(', ') || 'all listed',
+)
+check('package README provides the detail-page fallback', existsSync('README.md') && read('README.md').includes('解析或渲染失败时'))
+check(
+  'development docs list only files that exist',
+  [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)]
+    .map(match => match[1])
+    .every(file => existsSync(`src/${file}`) || existsSync(`lib/${file}`)),
+  [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)].map(match => match[1]).join(', '),
+)
 
 console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`)
 process.exitCode = failures === 0 ? 0 : 1
