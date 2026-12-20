@@ -4,7 +4,7 @@
  * The model writes data, never markup, so every element below is one of our own
  * components and a program can only contribute text.
  */
-import { normalizeCanvasProps } from '../lib/canvas-data.js'
+import { normalizeCanvasProps } from '../host/canvas-data.js'
 import { DiagramFigure } from './diagram-figure.jsx'
 import { useFence } from './fence-context.js'
 import { describeIssues } from './messages.js'
@@ -21,7 +21,7 @@ export function SourceDetails() {
   )
 }
 
-/** Name what actually went wrong, instead of reciting every possible repair. */
+/** Name the repairs that actually happened in this program. */
 function ContentWarning({ issues }) {
   const { t } = useFence()
   if (!issues.length) return null

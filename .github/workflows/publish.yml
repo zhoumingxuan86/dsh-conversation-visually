@@ -38,15 +38,20 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the client bundle and syntax reference
-        run: npm run build && npm run build:reference
+      - name: Build the Host, Client bundle and syntax reference
+        run: npm run build
 
-      - name: Fail if committed build output is stale
+      # The artifacts are untracked, so `git diff` cannot prove they are fresh.
+      # Their presence after a clean build is what matters, and `prepack`
+      # rebuilds them again immediately before `npm publish`.
+      - name: Fail if a build artifact is missing
         run: |
-          if ! git diff --exit-code -- lib/client.js references/openui-lang.md; then
-            echo "::error::Build output differs from the committed files. Run 'npm run build && npm run build:reference' locally and commit the result."
-            exit 1
-          fi
+          for artifact in lib/index.js lib/client.js lib/references/openui-lang.md; do
+            if [ ! -s "$artifact" ]; then
+              echo "::error::$artifact was not produced by the build."
+              exit 1
+            fi
+          done
 
       - run: npm run verify
 

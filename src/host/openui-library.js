@@ -49,8 +49,8 @@ const cardSchema = z.object({
 
 const canvasPropsSchema = z.object({
   title: z.string(),
-  // `diagrams` is required and placed second so the model never needs a `null`
-  // placeholder to reach it.
+  // `diagrams` is required and placed second, so the model reaches it without a
+  // `null` placeholder.
   diagrams: z.array(diagramSchema),
   subtitle: z.string().optional(),
   table: tableSchema.optional(),
@@ -97,7 +97,7 @@ export const promptOptions = {
   preamble: '回答分两部分：代码块外面写讲解文字，代码块里面只写 openui-lang 程序。',
   examples: [EXAMPLE],
   additionalRules: [
-    '每张 diagram 是一张独立的图，用 layers 表达同一张图的不同视角，不要重复同一张图。',
+    '每张 diagram 是一张独立的图，用 layers 表达同一张图的不同视角。',
     'diagrams 给 1-3 张；每张图的 layers 给 1-6 个，每层 3-8 个节点（id, label, group, desc）和连线（from, to, label）。',
     ...describeLayouts(),
     '节点 id 在所属图层内唯一且有意义；连线的 from/to 只能引用同一图层内的节点，不可跨图层引用。',
