@@ -48,7 +48,7 @@ npm run verify  # 回归检查：生成物同步、数据修复、布局、几�
 
 ## 构建产物
 
-`lib/` 整体是生成物，**不提交到 git**（见 `.gitignore`）。`npm run build` 把 `src/host/` 复制到 `lib/`、打包 `src/client/` 为 `lib/client.js`、生成 `lib/references/openui-lang.md`；`prepack` 在每次发布前重新构建，CI 也会从干净检出构建一次。
+`lib/` 整体是生成物，**不提交到 git**（见 `.gitignore`）。`npm run build` 会先清空并重建 `lib/`：复制 `src/host/` 的全部 JavaScript 模块、打包 `src/client/` 为 `lib/client.js`、生成 `lib/references/openui-lang.md`，避免已删除的源码留下陈旧产物；`prepack` 在每次发布前重新构建，CI 也会从干净检出构建一次。
 
 代价是：克隆仓库后必须执行一次 `npm run build` 才能运行 `npm run verify`。
 

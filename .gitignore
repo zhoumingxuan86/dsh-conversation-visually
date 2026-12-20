@@ -18,6 +18,9 @@ lib/
 # Local build scratch
 *.tgz
 
+# Local WorkBuddy data
+.workbuddy/
+
 # Submission materials (not part of the plugin)
 .submission/
 

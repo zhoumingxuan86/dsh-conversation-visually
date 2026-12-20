@@ -6,16 +6,18 @@
  * parser errors from a passive effect, which runs before the parent's effects.
  */
 
-const signature = errors => errors
-  .map(error => `${error?.source ?? ''}:${error?.code ?? ''}:${error?.message ?? ''}`)
-  .join('\u0000')
+const sameError = (left, right) => left?.source === right?.source
+  && left?.code === right?.code
+  && left?.message === right?.message
 
-/** Record a parser report, keeping the previous object when nothing changed. */
+/** Snapshot a parser report, keeping the previous object when nothing changed. */
 export function recordFenceErrors(previous, code, errors) {
-  const next = Array.isArray(errors) ? errors : []
-  const nextSignature = signature(next)
-  if (previous?.code === code && previous.signature === nextSignature) return previous
-  return { code, errors: next, signature: nextSignature }
+  const next = Array.isArray(errors) ? [...errors] : []
+  const unchanged = Array.isArray(previous?.errors)
+    && previous.code === code
+    && previous.errors.length === next.length
+    && previous.errors.every((error, index) => sameError(error, next[index]))
+  return unchanged ? previous : { code, errors: next }
 }
 
 /**
