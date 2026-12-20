@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -22,12 +20,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Build the Host, Client bundle and syntax reference
-        run: npm run build
+      - run: npm run build
 
-      # Everything under lib/ is generated, not committed: `npm run build`
-      # produces it, `prepack` rebuilds it for every publish, and this job
-      # proves the build works from a clean checkout.
       - name: Fail if a build artifact is missing
         run: |
           for artifact in lib/index.js lib/client.js lib/references/openui-lang.md; do
@@ -40,7 +34,7 @@ jobs:
       - name: Fail if a build artifact is tracked
         run: |
           if git ls-files --error-unmatch lib >/dev/null 2>&1; then
-            echo "::error::Build output must stay untracked; remove it from git and rely on the build."
+            echo "::error::lib/ must stay untracked."
             exit 1
           fi
 
@@ -61,5 +55,4 @@ jobs:
               console.error("package.json files[] does not list lib");
               process.exit(1);
             }
-            console.log("Manifest and runtime files look consistent.");
           '
