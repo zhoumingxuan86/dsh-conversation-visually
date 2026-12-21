@@ -16,7 +16,7 @@ import { buildOpenUILibrary } from './src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 import { buildClientBundle, buildReferenceDocument } from './build.mjs'
 import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './src/host/canvas-data.js'
-import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, MAX_NODES_PER_LAYER, computeLayout, describeLayouts } from './src/host/layouts.js'
+import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, MAX_NODES_PER_LAYER, MIN_CANVAS_WIDTH, computeLayout, describeLayouts } from './src/host/layouts.js'
 import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './src/host/index.js'
 import { recordFenceErrors, resolveFenceError } from './src/client/fence-state.js'
 import { ISSUE_MESSAGE_KEYS } from './src/client/messages.js'
@@ -116,7 +116,12 @@ check('client uses only known DSH theme tokens', usedThemeTokens.every(token => 
 const tokenOwners = CLIENT_SOURCES.filter(file => /--dsw-alias-/.test(read(`src/client/${file}`)))
 check('theme tokens are named only in the style module', JSON.stringify(tokenOwners) === JSON.stringify(['styles.js']), tokenOwners.join(', '))
 check('client supports keyboard layer navigation', ['ArrowRight', 'ArrowLeft', 'Home', 'End'].every(key => clientSource.includes(`key === '${key}'`)))
-check('client preserves diagram readability with internal scrolling', clientSource.includes('minWidth: width') && clientSource.includes("overflowX: 'auto'"))
+check(
+  'client measures the container to lay out diagrams at its width',
+  clientSource.includes('ResizeObserver') && clientSource.includes('useAvailableWidth') && clientSource.includes('MIN_CANVAS_WIDTH'),
+)
+check('client keeps internal scrolling when the drawing exceeds the panel', clientSource.includes("overflowX: 'auto'") && clientSource.includes('minWidth: width'))
+check('client sizes the drawing from its geometry', clientSource.includes('height={height}'))
 check('client keeps accessible roles for diagram interactions', ['role="tablist"', 'role="tab"', 'role="tabpanel"', 'role="alert"', 'role="note"'].every(attribute => clientSource.includes(attribute)))
 check('interactive nodes respond to Enter and space', clientSource.includes("event.key !== 'Enter'") && clientSource.includes("event.key !== ' '"))
 check('unknown and inherited tone names use the default accent', ['constructor', '__proto__', 'toString', 'unknown'].every(tone => toneAccent(tone) === toneAccent('blue')))
@@ -277,16 +282,39 @@ check(
   LAYOUT_NAMES.join(', '),
 )
 check('layout names reach the generated prompt', LAYOUT_NAMES.every(name => describeLayouts().join('').includes(name)))
-// A `spine` badge is drawn on the rail, so a layout that asks for one must also
-// ask for the rail; otherwise the number would float with nothing to sit on.
+// A `spine` badge and its rail travel together.
 check(
   'a spine badge always comes with a rail',
   LAYOUTS.every(layout => layout.badge !== 'spine' || layout.rail === true),
   LAYOUTS.filter(layout => layout.badge === 'spine').map(layout => layout.name).join(', ') || 'none',
 )
+check(
+  'node numbers appear only on the timeline rail',
+  LAYOUTS.every(layout => layout.badge === undefined || layout.badge === 'spine')
+    && LAYOUTS.some(layout => layout.badge === 'spine'),
+)
 const maxLayerNodes = Array.from(
   { length: MAX_NODES_PER_LAYER },
   (_, index) => ({ id: `n${index}`, label: `N${index}` }),
+)
+check(
+  'geometry follows the supplied canvas width',
+  LAYOUT_NAMES.every(name => {
+    const narrow = computeLayout(name, maxLayerNodes, [], MIN_CANVAS_WIDTH)
+    const wide = computeLayout(name, maxLayerNodes, [], 1200)
+    return wide.width >= narrow.width
+      && wide.boxes.every(box => box.x + box.width / 2 <= wide.width + 0.001)
+  }),
+  LAYOUT_NAMES.map(name => `${name}:${computeLayout(name, maxLayerNodes, [], 1200).width}`).join(', '),
+)
+check(
+  'a wider canvas centres the cycle ring at its own size',
+  (() => {
+    const narrow = computeLayout('cycle', maxLayerNodes, [], MIN_CANVAS_WIDTH)
+    const wide = computeLayout('cycle', maxLayerNodes, [], 1200)
+    const center = wide.boxes.reduce((sum, box) => sum + box.x, 0) / wide.boxes.length
+    return wide.height === narrow.height && Math.abs(center - wide.width / 2) < 0.001
+  })(),
 )
 check(
   'the tallest layout fits the drawing area without scaling',
@@ -326,6 +354,11 @@ check(
     && flowGapAfter(longLabelFlow, 2) === 34,
   [0, 1, 2].map(index => flowGapAfter(longLabelFlow, index)).join(', '),
 )
+check(
+  'a narrow panel keeps the intrinsic flow width so it can scroll at 1:1',
+  computeLayout('flow', flowNodes, [], MIN_CANVAS_WIDTH).width > MIN_CANVAS_WIDTH,
+  `${computeLayout('flow', flowNodes, [], MIN_CANVAS_WIDTH).width} > ${MIN_CANVAS_WIDTH}`,
+)
 
 // Cycle boxes are axis-aligned rectangles on a ring. Their spacing must be
 // derived from the node count: with seven or eight nodes a fixed small canvas
@@ -356,9 +389,9 @@ check(
 )
 check(
   'cycle canvas grows as nodes crowd the ring',
-  cycleGeometries.every(({ geometry }, index, all) => index === 0 || geometry.width >= all[index - 1].geometry.width)
-    && cycleGeometries[MAX_NODES_PER_LAYER - 1].geometry.width > cycleGeometries[MAX_NODES_PER_LAYER - 3].geometry.width,
-  cycleGeometries.map(({ count, geometry }) => `${count}:${geometry.width}`).join(', '),
+  cycleGeometries.every(({ geometry }, index, all) => index === 0 || geometry.height >= all[index - 1].geometry.height)
+    && cycleGeometries[MAX_NODES_PER_LAYER - 1].geometry.height > cycleGeometries[MAX_NODES_PER_LAYER - 3].geometry.height,
+  cycleGeometries.map(({ count, geometry }) => `${count}:${geometry.height}`).join(', '),
 )
 
 check(
