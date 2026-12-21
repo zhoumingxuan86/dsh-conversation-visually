@@ -8,8 +8,11 @@
 /** Largest number of nodes a layer may contain; the prompt quotes this limit. */
 export const MAX_NODES_PER_LAYER = 8
 
-/** Drawing width shared by every layout, in SVG units. */
-const WIDTH = 760
+/** Drawing width used before the container has been measured, in SVG units. */
+export const DEFAULT_CANVAS_WIDTH = 760
+
+/** Smallest drawing width; narrower panels keep this width and scroll. */
+export const MIN_CANVAS_WIDTH = 480
 
 /** Boxes are centred on (x, y); the renderer draws the rect around that point. */
 const box = (node, x, y, width, height) => ({ node, x, y, width, height })
@@ -70,8 +73,7 @@ function flowGaps(nodes, edges) {
  * layout:
  * - `edges` — draw arrows between nodes; shapes whose arrangement already
  *   conveys order leave them off.
- * - `badge` — where to number each node: `corner` above its box, `spine` on the
- *   rail, or omitted for no numbering.
+ * - `badge` — the rail position for node numbers; only the timeline uses it.
  * - `rail` — draw a vertical rule through the nodes, one dot per node.
  * - `ring` — draw a faint circle behind the nodes to show the loop.
  * - `labelAlign` / `cornerRadius` — text placement and box shape.
@@ -82,14 +84,14 @@ export const LAYOUTS = Object.freeze([
     hint: '没有明确方向的关系网',
     edges: true,
     cornerRadius: 10,
-    geometry(nodes) {
+    geometry(nodes, edges, width) {
       const count = Math.max(1, nodes.length)
       const columnCount = Math.max(1, Math.min(4, Math.ceil(Math.sqrt(count))))
       const rowCount = Math.max(1, Math.ceil(count / columnCount))
       const height = Math.max(220, Math.min(360, 110 * Math.max(1, Math.ceil(count / 3))))
-      const cellWidth = WIDTH / columnCount
+      const cellWidth = width / columnCount
       const cellHeight = height / rowCount
-      const boxWidth = Math.min(150, cellWidth - 24)
+      const boxWidth = Math.max(40, Math.min(150, cellWidth - 24))
       const boxHeight = Math.min(62, cellHeight - 22)
       const boxes = nodes.map((node, index) => box(
         node,
@@ -98,24 +100,23 @@ export const LAYOUTS = Object.freeze([
         boxWidth,
         boxHeight,
       ))
-      return { boxes, width: WIDTH, height, boxWidth, boxHeight }
+      return { boxes, width, height, boxWidth, boxHeight }
     },
   },
   {
     name: 'flow',
     hint: '从左到右的步骤或数据流',
     edges: true,
-    badge: 'corner',
     cornerRadius: 10,
-    geometry(nodes, edges) {
+    geometry(nodes, edges, availableWidth) {
       const count = Math.max(1, nodes.length)
       const gaps = flowGaps(nodes, edges)
       const totalGap = gaps.reduce((sum, gap) => sum + gap, 0)
       const height = 200
-      const boxWidth = Math.max(FLOW_BOX_WIDTH.min, Math.min(FLOW_BOX_WIDTH.max, (WIDTH - totalGap) / count))
+      const boxWidth = Math.max(FLOW_BOX_WIDTH.min, Math.min(FLOW_BOX_WIDTH.max, (availableWidth - totalGap) / count))
       const boxHeight = 58
       const rowWidth = boxWidth * count + totalGap
-      const width = Math.max(WIDTH, rowWidth)
+      const width = Math.max(availableWidth, rowWidth)
       const startX = (width - rowWidth) / 2
       let left = startX
       const boxes = nodes.map((node, index) => {
@@ -132,22 +133,22 @@ export const LAYOUTS = Object.freeze([
     edges: false,
     labelAlign: 'start',
     cornerRadius: 6,
-    geometry(nodes) {
+    geometry(nodes, edges, width) {
       const count = Math.max(1, nodes.length)
       const gap = 14
-      const boxWidth = WIDTH - 40
+      const boxWidth = width - 40
       const boxHeight = 46
       const stackHeight = count * boxHeight + gap * (count - 1)
       const height = Math.max(200, stackHeight + 30)
       const startY = (height - stackHeight) / 2
       const boxes = nodes.map((node, index) => box(
         node,
-        WIDTH / 2,
+        width / 2,
         startY + index * (boxHeight + gap) + boxHeight / 2,
         boxWidth,
         boxHeight,
       ))
-      return { boxes, width: WIDTH, height, boxWidth, boxHeight }
+      return { boxes, width, height, boxWidth, boxHeight }
     },
   },
   {
@@ -156,7 +157,7 @@ export const LAYOUTS = Object.freeze([
     edges: false,
     ring: true,
     cornerRadius: 10,
-    geometry(nodes) {
+    geometry(nodes, edges, availableWidth) {
       const count = Math.max(1, nodes.length)
       const boxWidth = CYCLE_BOX.width
       const boxHeight = CYCLE_BOX.height
@@ -170,18 +171,21 @@ export const LAYOUTS = Object.freeze([
         : 0
       const radius = Math.max(CYCLE_MIN_RADIUS, requiredRadius)
       const size = Math.ceil(2 * (radius + boxWidth / 2 + CYCLE_EDGE_MARGIN))
+      // The ring keeps its square proportions; a wider viewBox adds horizontal
+      // space around the centred ring.
+      const width = Math.max(availableWidth, size)
       const boxes = nodes.map((node, index) => {
         // Start at twelve o'clock so three nodes form a readable triangle.
         const angle = (index / count) * Math.PI * 2 - Math.PI / 2
         return box(
           node,
-          size / 2 + Math.cos(angle) * radius,
+          width / 2 + Math.cos(angle) * radius,
           size / 2 + Math.sin(angle) * radius,
           boxWidth,
           boxHeight,
         )
       })
-      return { boxes, width: size, height: size, boxWidth, boxHeight, radius }
+      return { boxes, width, height: size, boxWidth, boxHeight, radius }
     },
   },
   {
@@ -191,11 +195,11 @@ export const LAYOUTS = Object.freeze([
     badge: 'spine',
     rail: true,
     cornerRadius: 10,
-    geometry(nodes) {
+    geometry(nodes, edges, width) {
       const count = Math.max(1, nodes.length)
       const rowHeight = 56
       const height = Math.max(200, count * rowHeight + 24)
-      const boxWidth = WIDTH - 150
+      const boxWidth = width - 150
       const boxHeight = 42
       const spineX = 34
       const boxes = nodes.map((node, index) => box(
@@ -205,7 +209,7 @@ export const LAYOUTS = Object.freeze([
         boxWidth,
         boxHeight,
       ))
-      return { boxes, width: WIDTH, height, boxWidth, boxHeight, spineX }
+      return { boxes, width, height, boxWidth, boxHeight, spineX }
     },
   },
 ])
@@ -233,9 +237,9 @@ export function layoutDefinition(name) {
   return BY_NAME.get(normalizeLayout(name))
 }
 
-/** Lay out one layer; only layouts that draw edges use the second argument. */
-export function computeLayout(name, nodes, edges = []) {
-  return layoutDefinition(name).geometry(nodes, edges)
+/** Lay out one layer at a given width; edge-only layouts use the second argument. */
+export function computeLayout(name, nodes, edges = [], width = DEFAULT_CANVAS_WIDTH) {
+  return layoutDefinition(name).geometry(nodes, edges, width)
 }
 
 /** Prompt bullets describing the layouts, derived from the table above. */

@@ -1,6 +1,6 @@
 {
   "name": "dsh-conversation-visually",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Render educational and explanatory answers as interactive in-conversation canvases: switchable architecture diagrams, comparison tables and key-point cards, built on OpenUI Lang. Runs entirely locally.",
   "type": "module",
   "license": "MIT",

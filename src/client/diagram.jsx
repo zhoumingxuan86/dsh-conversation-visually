@@ -5,11 +5,35 @@
  * Layout geometry and decoration flags come from `src/host/layouts.js`; this module
  * draws a box at a position and applies the decorations the layout asks for.
  */
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { calculateEdgeEndpoints } from '../host/canvas-data.js'
-import { computeLayout, layoutDefinition, MAX_LAYOUT_HEIGHT } from '../host/layouts.js'
+import { computeLayout, DEFAULT_CANVAS_WIDTH, layoutDefinition, MIN_CANVAS_WIDTH } from '../host/layouts.js'
 import { useFence } from './fence-context.js'
 import { styles, toneAccent, toneSurface } from './styles.js'
+
+/** The DOM measures before paint; server rendering measures through a passive effect. */
+const useMeasureEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+/**
+ * Track the width available to the drawing. Geometry uses that width as its
+ * viewBox, so the drawing fills the conversation panel at 1:1.
+ */
+function useAvailableWidth(ref) {
+  const [width, setWidth] = useState(0)
+  useMeasureEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return undefined
+    const measure = () => setWidth(Math.floor(element.clientWidth || 0))
+    measure()
+    const observer = new ResizeObserver(entries => {
+      const next = Math.floor(entries[0]?.contentRect.width ?? 0)
+      setWidth(previous => (previous === next ? previous : next))
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
+}
 
 /** Decorations behind the nodes, drawn first so they stay under every box. */
 function Decorations({ layout, geometry }) {
@@ -70,13 +94,6 @@ function Badge({ layout, box, index, geometry }) {
       </>
     )
   }
-  if (layout.badge === 'corner') {
-    return (
-      <text x={box.x - box.width / 2 - 12} y={box.y - box.height / 2 - 6} textAnchor="start" style={styles.svgOrdinal}>
-        {index + 1}
-      </text>
-    )
-  }
   return null
 }
 
@@ -126,12 +143,19 @@ function NodeBox({ layout, box, index, geometry, selected, onSelect, detailsId }
 export function Diagram({ layer, identifier }) {
   const { t } = useFence()
   const [selectedNodeId, setSelectedNodeId] = useState(null)
+  const regionRef = useRef(null)
+  const availableWidth = useAvailableWidth(regionRef)
   // Both ids derive from the figure identifier, so each figure needs one `useId`.
   const markerId = `cv-arrow-${identifier}`
   const detailsId = `cv-details-${identifier}`
 
   const layout = layoutDefinition(layer.layout)
-  const geometry = computeLayout(layout.name, layer.nodes, layer.edges)
+  const geometry = computeLayout(
+    layout.name,
+    layer.nodes,
+    layer.edges,
+    Math.max(MIN_CANVAS_WIDTH, availableWidth || DEFAULT_CANVAS_WIDTH),
+  )
   const { boxes, width, height, boxWidth, boxHeight } = geometry
   const positions = new Map(boxes.map(box => [box.node.id, box]))
   const selectedNode = layer.nodes.find(node => node.id === selectedNodeId) ?? null
@@ -139,14 +163,15 @@ export function Diagram({ layer, identifier }) {
 
   return (
     <div>
-      <div role="region" aria-label={t('diagramScrollRegion')} tabIndex={0} style={styles.scrollRegion}>
+      <div ref={regionRef} role="region" aria-label={t('diagramScrollRegion')} tabIndex={0} style={styles.scrollRegion}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
           width="100%"
+          height={height}
           role="group"
           aria-label={layer.name}
           data-layout={layout.name}
-          style={{ ...styles.svg, minWidth: width, maxHeight: MAX_LAYOUT_HEIGHT }}
+          style={{ ...styles.svg, minWidth: width }}
         >
           <Decorations layout={layout} geometry={geometry} />
           {layout.edges && (

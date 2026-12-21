@@ -93,7 +93,8 @@ export const styles = {
   tabIdle: { border: HAIRLINE, background: PANEL, fontWeight: 400 },
 
   scrollRegion: { overflowX: 'auto', borderRadius: 12 },
-  // The `width="100%"` attribute already stretches the drawing.
+  // The viewBox is computed from the measured region width, so `width="100%"`
+  // draws at 1:1; minWidth keeps the 1:1 scale when the drawing is wider.
   svg: { display: 'block', background: PANEL, borderRadius: 12 },
   svgRing: { fill: 'none', stroke: 'var(--dsw-alias-border-l1)', strokeWidth: 1.4, strokeDasharray: '4 5' },
   svgSpine: { stroke: 'var(--dsw-alias-border-l1)', strokeWidth: 2 },
@@ -102,7 +103,6 @@ export const styles = {
   svgNode: { cursor: 'pointer' },
   svgArrowHead: { fill: MUTED },
   svgNodeLabel: { fontSize: 12, fontWeight: 600, fill: BODY },
-  svgOrdinal: { fontSize: 10, fontWeight: 600, fill: MUTED },
   svgSpineLabel: { fontSize: 11, fontWeight: 600, fill: MUTED },
   svgSpineDot: { stroke: PANEL, strokeWidth: 2 },
   /** Selection outline: the colour and the width that makes it visible. */

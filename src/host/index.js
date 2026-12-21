@@ -35,14 +35,14 @@ export const SKILL_RESOURCE_BASE = Object.freeze({
 const SKILL_BODY = `
 # 对话可视化（dsh-conversation-visually）
 
-当你的回答带教育、科普、解释、讲解性质时，可以用 \`\`\`openui-lang 围栏代码块把内容画出来。DSH 会把每个围栏渲染成对话内嵌的可交互画布：可切换图层的矢量架构图（点节点看细节）+ 对比表格 + 要点卡片。用不用、用几个，由你根据内容决定。
+当你的回答带教育、知识、教学、答疑、深度解读性质时，可以用 \`\`\`openui-lang 围栏代码块把内容画出来。DSH 会把每个围栏渲染成对话内嵌的可交互画布：可切换图层的矢量架构图（点节点看细节）+ 对比表格 + 要点卡片。用不用、用几个，由你根据内容决定。
 
 ## 何时使用
 
 回答的核心价值是"让用户理解某个知识"时适用：
 
 - 显式词：讲解、解释、说说、图解、介绍、科普、梳理、拆解、explain、walk me through
-- 定义类：什么是 X、X 是什么、名词解释
+- 定义类：什么是 X、X 是什么、名词解释（需展开讲解的）
 - 原理类：为什么、原理、机制、怎么工作、底层逻辑
 - 对比类：X 和 Y 的区别、对比、优劣、选哪个
 - 方法/流程类：怎么做、步骤、流程、指南、入门
@@ -80,8 +80,7 @@ export function apply(ctx) {
 
   ctx.skills.register({
     name,
-    description: 'Use whenever the answer is educational / explanatory / knowledge-sharing: definitions ("什么是 X"), principles ("为什么"/"原理"), comparisons ("X 与 Y 区别"), architecture, processes/guides, or any 讲解/解释/科普/教学 request. May render an interactive illustrated canvas via ```openui-lang fenced Canvas programs (switchable diagram layers, table, key-point cards).',
-    whenToUse: 'The answer teaches or explains a concept to the user, not when merely executing a task.',
+    description: '回答带教育、知识、教学、答疑、深度解读性质，或多轮沟通仍含糊时，可在对话内渲染可交互画布（图层化示意图、对比表格、要点卡片）。画布是回答之上的呈现层，由模型按内容需要选用；任务归属仍由回答内容决定。纯词典式释义或一句话完成的简单回答不适用。',
     invocation: { modelInvocable: true, userInvocable: true },
     source: 'bundled',
     resourceBase: SKILL_RESOURCE_BASE,
