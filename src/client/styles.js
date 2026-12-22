@@ -2,7 +2,7 @@
  * Palette and inline styles for the canvas.
  *
  * Every DSH theme token in the Client is named in this module, so the JSX stays
- * about structure and a palette change is a one-file edit. `verify.mjs` enforces
+ * about structure and a palette change is a one-file edit. `scripts/verify.mjs` enforces
  * that no other module names a token.
  */
 

@@ -29,8 +29,12 @@ lib/             构建产物（不提交，由 npm run build 生成）
   client.js          Client 打包产物
   references/        技能语法规范，与 Host 同目录，便于按模块路径解析
     openui-lang.md
-docs/            插件详情页文档与预览图
+docs/            预览截图与开发文档
 locale/          中英文案与详情页元数据
+scripts/         构建与验证脚本
+  build.mjs        构建入口：生成 lib/
+  verify.mjs       回归检查
+  reference-document.mjs 从生成的提示词拼装语法规范文档
 ```
 
 Client 源码按职责拆分：`index.jsx` 只管围栏与插件，视觉组件不碰注册逻辑。主题变量集中在 `styles.js`，`verify` 会检查其他文件不再出现 `--dsw-alias-*`，因此换配色是改一个文件的事。
@@ -44,7 +48,7 @@ npm run verify  # 回归检查：生成物同步、数据修复、布局、几�
 
 修改渲染器请编辑 `src/client/` 下对应模块；修改组件库或提示词配置请编辑 `src/host/openui-library.js`；新增布局请编辑 `src/host/layouts.js`（表里加一项即可，schema 枚举、归一化、提示词和绘制提示都从它派生）。改完必须重新 build 并 verify。
 
-`verify.mjs` 第 12 组会加载真正的 `lib/client.js` 产物、注册真正的围栏组件并渲染，因此导入写错或组件丢失无法通过验证。
+`scripts/verify.mjs` 第 12 组会加载真正的 `lib/client.js` 产物、注册真正的围栏组件并渲染，因此导入写错或组件丢失无法通过验证。
 
 ## 构建产物
 
@@ -58,8 +62,8 @@ npm run verify  # 回归检查：生成物同步、数据修复、布局、几�
 
 生成流程：
 
-1. `build.mjs` 调用 `@openuidev/lang-core` 的 `generateSystemPrompt`，传入本插件的 `Canvas` 组件库，得到一段面向模型的提示词。
-2. `reference-document.mjs` 以 `additionalRules` 的第一条为界，把这段提示词切成两段：前面是 OpenUI 的通用语法，后面是本插件补充的规则。
+1. `scripts/build.mjs` 调用 `@openuidev/lang-core` 的 `generateSystemPrompt`，传入本插件的 `Canvas` 组件库，得到一段面向模型的提示词。
+2. `scripts/reference-document.mjs` 以 `additionalRules` 的第一条为界，把这段提示词切成两段：前面是 OpenUI 的通用语法，后面是本插件补充的规则。
 3. 拼装成最终文档，开头只留一行版本号。
 
 上游提示词结构变化时，第 2 步找不到分界标记会直接抛错，而不是生成一份错位的规范。这是有意为之：宁可构建失败，也不要让模型读到错误的规则。
@@ -85,13 +89,13 @@ npm run build && npm run verify
 
 ## 关于遥测
 
-`@openuidev/lang-core` 的运行时遥测默认关闭，需要显式设置 `OPENUI_RUNTIME_TELEMETRY_ENABLED` 才会启用，浏览器环境下自动跳过。本插件不会开启该开关，`verify.mjs` 会检查自有源码和构建产物。OpenUI 包安装阶段具有独立遥测机制，可用其文档所述的 `OPENUI_TELEMETRY_DISABLED=1` 或 `DO_NOT_TRACK=1` 禁用；这不属于画布渲染时的网络行为。
+`@openuidev/lang-core` 的运行时遥测默认关闭，需要显式设置 `OPENUI_RUNTIME_TELEMETRY_ENABLED` 才会启用，浏览器环境下自动跳过。本插件不会开启该开关，`scripts/verify.mjs` 会检查自有源码和构建产物。OpenUI 包安装阶段具有独立遥测机制，可用其文档所述的 `OPENUI_TELEMETRY_DISABLED=1` 或 `DO_NOT_TRACK=1` 禁用；这不属于画布渲染时的网络行为。
 
 ## 详情页文档
 
-`locale/*.json` 的 `meta.detail` 指向详情页文档，该文档按规范只含一行图片：
+`locale/*.json` 的 `meta.detail` 直接指向对应语言的 README：
 
-- `docs/DETAIL.md` → `docs/preview.svg`（英文）
-- `docs/DETAIL.zh.md` → `docs/preview.svg`（中文）
+- `locale/zh.json` → `README.md`（中文）
+- `locale/en.json` → `README.en.md`（英文）
 
-预览图为 640×300 的自包含 SVG，不含 `text` 元素，因此两种语言共用一张。功能与用法写在 `meta.description` 里，不写进详情文档。
+预览图放在 `docs/canvas-preview.png`，为 1280×600 的 PNG、不含文字，由两份 README 共用，同时满足 dshmarket 的截图位图要求。`meta.description` 保持一句话简介，供插件列表卡片使用。

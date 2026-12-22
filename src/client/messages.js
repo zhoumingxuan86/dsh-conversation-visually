@@ -3,7 +3,7 @@
  *
  * One message can cover several issue ids: `invalid-table` and
  * `table-column-mismatch` both read as "some rows did not fit the header".
- * `verify.mjs` requires an entry for every id in `CANVAS_ISSUES` and a
+ * `scripts/verify.mjs` requires an entry for every id in `CANVAS_ISSUES` and a
  * definition for every key in both dictionaries.
  */
 

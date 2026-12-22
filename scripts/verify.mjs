@@ -1,6 +1,6 @@
 /**
  * Regression checks for the dsh-conversation-visually bundle.
- * Run with `node verify.mjs` after `npm run build`.
+ * Run with `npm run verify` after `npm run build`.
  *
  * The Client source spans several modules, so the checks that inspect source
  * text read the concatenation of all of them: a check about behaviour should not
@@ -12,15 +12,15 @@ import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRequire } from 'node:module'
-import { buildOpenUILibrary } from './src/host/openui-library.js'
+import { buildOpenUILibrary } from '../src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 import { buildClientBundle, buildReferenceDocument } from './build.mjs'
-import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from './src/host/canvas-data.js'
-import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, MAX_NODES_PER_LAYER, MIN_CANVAS_WIDTH, computeLayout, describeLayouts } from './src/host/layouts.js'
-import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from './src/host/index.js'
-import { recordFenceErrors, resolveFenceError } from './src/client/fence-state.js'
-import { ISSUE_MESSAGE_KEYS } from './src/client/messages.js'
-import { toneAccent } from './src/client/styles.js'
+import { CANVAS_ISSUES, calculateEdgeEndpoints, normalizeCanvasProps } from '../src/host/canvas-data.js'
+import { LAYOUTS, LAYOUT_NAMES, MAX_LAYOUT_HEIGHT, MAX_NODES_PER_LAYER, MIN_CANVAS_WIDTH, computeLayout, describeLayouts } from '../src/host/layouts.js'
+import { SKILL_RESOURCE_BASE, SKILL_RESOURCE_PATH } from '../src/host/index.js'
+import { recordFenceErrors, resolveFenceError } from '../src/client/fence-state.js'
+import { ISSUE_MESSAGE_KEYS } from '../src/client/messages.js'
+import { toneAccent } from '../src/client/styles.js'
 
 let failures = 0
 
@@ -561,7 +561,7 @@ check(
   'development docs list only files that exist',
   [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)]
     .map(match => match[1])
-    .every(file => ['src/client', 'src/host', 'lib'].some(dir => existsSync(`${dir}/${file}`))),
+    .every(file => ['src/client', 'src/host', 'lib', 'scripts'].some(dir => existsSync(`${dir}/${file}`))),
   [...read('docs/DEVELOPMENT.md').matchAll(/^\s{2}([a-z-]+\.(?:jsx?|mjs))/gm)].map(match => match[1]).join(', '),
 )
 
