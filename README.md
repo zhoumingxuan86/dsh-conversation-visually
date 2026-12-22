@@ -1,14 +1,17 @@
 # 对话可视化 · conversation visually
 
+[![npm version](https://img.shields.io/npm/v/dsh-conversation-visually)](https://www.npmjs.com/package/dsh-conversation-visually)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+简体中文 | [English](README.en.md)
+
 > 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 插件：把讲解类回答渲染成对话内嵌的可交互画布。
 
 当你在 DeepSeek Harness 里问「什么是 X」「为什么…」「A 和 B 的区别」这类问题时，回答不再只是一段文字。插件会让模型在回答中插入一段结构化描述，DSH 的 Markdown 渲染层把它**就地替换**成一张可交互的画布——矢量架构图、对比表格、要点卡片，直接长在对话流里，不折叠、不藏在工具卡片后面。
 
 画布是**流式逐块出现**的：模型边写，图、表、卡片就按语句顺序一块一块渲染出来，而不是等整段回答结束才一次性显示。
 
-<p align="center">
-  <img src="docs/preview.svg" alt="对话可视化画布：带连线的分层框图、对比表格与要点卡片" width="640">
-</p>
+![对话可视化画布预览：带连线的分层框图、对比表格与要点卡片](docs/canvas-preview.png)
 
 ## 装什么、怎么装
 

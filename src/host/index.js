@@ -21,7 +21,7 @@ export const inject = ['skills']
 
 /**
  * The reference sits beside this module, so no package-root search is needed:
- * `build.mjs` copies this file to `lib/index.js` and writes the reference to
+ * `scripts/build.mjs` copies this file to `lib/index.js` and writes the reference to
  * `lib/references/`, which keeps the two together in both the checkout and the
  * published package.
  */

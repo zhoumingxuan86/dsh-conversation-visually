@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineComponent, createLibrary, generateSystemPrompt } from '@openuidev/lang-core'
-import { buildOpenUILibrary, buildPrompt } from './src/host/openui-library.js'
+import { buildOpenUILibrary, buildPrompt } from '../src/host/openui-library.js'
 import { createReferenceDocument } from './reference-document.mjs'
 
 /** Build and wrap the Client without writing, so verification can compare it. */
@@ -39,7 +39,7 @@ export async function buildClientBundle() {
   })
 
   const body = out.outputFiles[0].text
-  return `/* Client half of the dsh-conversation-visually bundle. Built by build.mjs — do not edit by hand. */
+  return `/* Client half of the dsh-conversation-visually bundle. Built by scripts/build.mjs — do not edit by hand. */
 window.__ModuleLoader__.load({
   id: 'dsh-conversation-visually',
   factory(require) {

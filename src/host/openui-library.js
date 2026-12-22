@@ -115,7 +115,7 @@ export const promptOptions = {
  * - "Hoisting & Streaming" explains progressive reveal at length; the single
  *   rule the model needs is "write root first".
  * The headings are matched literally, so a rename upstream leaves the section
- * in place and `verify.mjs` reports the prompt as too long.
+ * in place and `scripts/verify.mjs` reports the prompt as too long.
  */
 const PROMPT_TRIMS = [
   // The component-advice block, heading plus its bullets.
